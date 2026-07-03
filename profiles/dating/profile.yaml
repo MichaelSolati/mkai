@@ -18,4 +18,5 @@ permissions:
   skills:
     - match-tracker
   scripts:
-    - skills/match-tracker/scripts/match_tracker.py
+    - command: node
+      path: skills/match-tracker/dist/scripts/index.js

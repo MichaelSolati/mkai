@@ -16,17 +16,19 @@ const HOOK_COMMAND = 'mkai dispatch';
 
 /**
  * Maps profile-defined events (usually Claude-named) to platform-specific events.
+ * Returns null if the event has no equivalent on the target platform (skip it).
  */
-function mapEvent(event: string, platform: Platform): string {
+function mapEvent(event: string, platform: Platform): string | null {
   if (platform === 'claude') return event;
 
+  // Gemini only supports these three events — anything else is silently skipped
   const mapping: Record<string, string> = {
     PreToolUse: 'BeforeTool',
     TaskCompleted: 'AfterTool',
     SessionStart: 'SessionStart',
   };
 
-  return mapping[event] || event;
+  return mapping[event] ?? null;
 }
 
 export async function injectDispatcher(
@@ -59,7 +61,12 @@ export async function injectDispatcher(
 
   for (const event of events) {
     const targetEvent = mapEvent(event, platform);
+    if (!targetEvent) continue; // event not supported on this platform
+
     if (!settings.hooks[targetEvent]) settings.hooks[targetEvent] = [];
+
+    // Include --platform so dispatch never has to guess
+    const dispatchCommand = `${HOOK_COMMAND} ${event} --platform ${platform}`;
 
     // Find or create a group that contains our hook command
     const group = settings.hooks[targetEvent].find(
@@ -74,11 +81,11 @@ export async function injectDispatcher(
 
     if (!group) {
       settings.hooks[targetEvent].push({
-        matcher: '.*', // Match all tools
+        matcher: '.*',
         hooks: [
           {
             type: 'command',
-            command: `${HOOK_COMMAND} ${event}`,
+            command: dispatchCommand,
           },
         ],
       });
@@ -204,6 +211,22 @@ export function toAgentOutput(
   rawEventName: string,
 ): Record<string, unknown> {
   if (platform === 'claude') {
+    // Stop and PostCompact share the same schema: systemMessage + continue (no hookSpecificOutput)
+    if (rawEventName === 'Stop' || rawEventName === 'PostCompact') {
+      const response: Record<string, unknown> = {};
+      if (merged.additionalContext) {
+        response.continue = true;
+        response.systemMessage = merged.additionalContext;
+      }
+      if (merged.suppressOutput === true) {
+        response.suppressOutput = true;
+      }
+      if (merged.reason) {
+        response.stopReason = merged.reason;
+      }
+      return response;
+    }
+
     const response: Record<string, unknown> = {
       hookSpecificOutput: {
         hookEventName: rawEventName,
@@ -236,11 +259,12 @@ export function toAgentOutput(
 
     return response;
   } else {
-    // Gemini CLI
+    // Gemini CLI — flat output schema, no hookSpecificOutput wrapper
     const response: Record<string, unknown> = {};
 
     if (merged.decision) {
-      response.decision = merged.decision;
+      // Gemini uses 'block' not 'deny'
+      response.decision = merged.decision === 'deny' ? 'block' : merged.decision;
     }
     if (merged.reason) {
       response.reason = merged.reason;
@@ -249,9 +273,7 @@ export function toAgentOutput(
       response.suppressOutput = true;
     }
     if (merged.additionalContext) {
-      response.hookSpecificOutput = {
-        additionalContext: merged.additionalContext,
-      };
+      response.additionalContext = merged.additionalContext;
     }
 
     return response;
@@ -433,6 +455,7 @@ function executeHook(
       stderr += data.toString();
     });
 
+    child.stdin.on('error', () => {}); // suppress EPIPE if hook exits before reading stdin
     child.stdin.write(payload);
     child.stdin.end();
 

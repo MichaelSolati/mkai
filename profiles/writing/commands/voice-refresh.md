@@ -20,7 +20,8 @@ Use this when you've written something new and want the profile to reflect it â€
 ## Step 1: Load the Existing Profile
 
 ```bash
-python3 ~/.mkai/profiles/obsidian/skills/obsidian/scripts/obsidian.py read identity/writing-voice.md
+OBS="node ~/.mkai/profiles/obsidian/skills/obsidian/dist/scripts/index.js"
+$OBS read identity/writing-voice.md
 ```
 
 If the file is not found, tell the user:
@@ -101,7 +102,7 @@ On confirmation, patch the vault file section by section. Use `--operation appen
 
 **New vocabulary fingerprints:**
 ```bash
-python3 ~/.mkai/profiles/obsidian/skills/obsidian/scripts/obsidian.py patch identity/writing-voice.md \
+$OBS patch identity/writing-voice.md \
   "[new phrases as bullet list]" \
   --target-type heading --target "Words and Phrases You Actually Use" \
   --operation append
@@ -109,7 +110,7 @@ python3 ~/.mkai/profiles/obsidian/skills/obsidian/scripts/obsidian.py patch iden
 
 **New anti-slop overrides:**
 ```bash
-python3 ~/.mkai/profiles/obsidian/skills/obsidian/scripts/obsidian.py patch identity/writing-voice.md \
+$OBS patch identity/writing-voice.md \
   "[new override block]" \
   --target-type heading --target "Anti-Slop Overrides" \
   --operation append
@@ -117,7 +118,7 @@ python3 ~/.mkai/profiles/obsidian/skills/obsidian/scripts/obsidian.py patch iden
 
 **New sample excerpts:**
 ```bash
-python3 ~/.mkai/profiles/obsidian/skills/obsidian/scripts/obsidian.py patch identity/writing-voice.md \
+$OBS patch identity/writing-voice.md \
   "[new excerpt block]" \
   --target-type heading --target "Sample Excerpts" \
   --operation append
@@ -130,7 +131,7 @@ For contradictions that the user confirmed should update the profile, use `--ope
 Append a dated entry to the refresh log:
 
 ```bash
-python3 ~/.mkai/profiles/obsidian/skills/obsidian/scripts/obsidian.py append identity/writing-voice-log.md \
+$OBS append identity/writing-voice-log.md \
   "## [YYYY-MM-DD] Voice Refresh\n\n**Samples:** [number] ([brief description])\n**Added:** [N] new vocab phrases, [N] new overrides, [N] new excerpts\n**Notes:** [anything notable about what changed or was confirmed]\n"
 ```
 

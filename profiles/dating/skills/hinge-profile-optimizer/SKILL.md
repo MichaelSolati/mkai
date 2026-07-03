@@ -71,10 +71,14 @@ Start here. Set expectations, reduce defensiveness.
 
 ## Phase 0.5: Pre-flight - Load User Dossier
 
+```bash
+MT="node ~/.mkai/profiles/dating/skills/match-tracker/dist/scripts/index.js"
+```
+
 Before starting Phase 1, silently check whether a user dossier exists:
 
 ```bash
-python3 ~/.mkai/profiles/obsidian/skills/obsidian/scripts/obsidian.py read "dating/_meta/my-profile.md"
+$MT view-my-profile
 ```
 
 **If the dossier exists:**
@@ -291,11 +295,9 @@ After delivering the copy doc, offer to save identity-level findings back to the
 - Map findings to dossier sections per `references/dossier-integration.md`.
 - Write each section to `$TMPDIR/section.md` and patch:
 ```bash
-python3 ~/.mkai/profiles/obsidian/skills/obsidian/scripts/obsidian.py patch "dating/_meta/my-profile.md" \
-  --target-type heading --target "<Section>" \
-  --operation append --file "$TMPDIR/section.md"
+$MT update-my-profile --section "<Section>" --file "$TMPDIR/section.md" --operation append
 ```
-- If `my-profile.md` doesn't exist yet, create it from `match-tracker`'s `~/.mkai/profiles/dating/skills/match-tracker/references/my-profile-template.md` first.
+- If `my-profile.md` doesn't exist yet, `update-my-profile` will create it from the template automatically.
 - Confirm what was saved.
 
 **If no:** Skip and continue to Phase 6.

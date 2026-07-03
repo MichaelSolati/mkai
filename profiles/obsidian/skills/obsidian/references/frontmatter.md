@@ -7,12 +7,13 @@ Notes created with the `init` command get standardized frontmatter. Identity fie
 | Field | Values | Notes |
 |-------|--------|-------|
 | `title` | string | Note title |
-| `type` | `note`, `meeting`, `decision`, `postmortem`, `rfc`, `project`, `runbook`, `daily`, `reference` | Determines type-specific fields below |
+| `type` | `note`, `meeting`, `decision`, `postmortem`, `rfc`, `project`, `runbook`, `daily`, `reference`, `session` | Determines type-specific fields below |
 | `tags` | list | Tag list |
-| `created` | ISO date | Auto-set on init |
-| `updated` | ISO date | Auto-bumped by `meta --set` |
+| `created` | ISO date | Auto-set on `init` and `brain` |
+| `updated` | ISO date | Auto-set on `init` and `brain`; update with `meta --set updated=YYYY-MM-DD` |
 | `author` | string | Your name or handle |
 | `status` | `draft`, `active`, `review`, `archived` | Lifecycle stage |
+| `related` | list of quoted wikilinks | Links to related notes — auto-populated by `brain`, initialized to `[]` by `init`. Must be quoted in YAML: `"[[path/to/note]]"` |
 
 ## Type-specific fields
 
@@ -46,6 +47,15 @@ Notes created with the `init` command get standardized frontmatter. Identity fie
 |-------|--------|-------|
 | `service` | string | Name of the service/app |
 | `last-verified` | ISO date | Auto-set to today |
+
+### session
+
+Written by the `Stop` hook at session end. One file per session in `_meta/sessions/`.
+
+| Field | Values | Notes |
+|-------|--------|-------|
+| `date` | ISO date | Session date |
+| `spheres` | list | Life spheres touched: `projects`, `dating`, `personal`, `writing`, `work`, etc. |
 
 ## Templates
 

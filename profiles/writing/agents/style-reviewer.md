@@ -16,7 +16,7 @@ Before reviewing, load:
 
 1. **Personal Voice (L3):**
    ```bash
-   python3 ~/.mkai/profiles/obsidian/skills/obsidian/scripts/obsidian.py read identity/writing-voice.md
+   node ~/.mkai/profiles/obsidian/skills/obsidian/dist/scripts/index.js read identity/writing-voice.md
    ```
    This file contains `## Voice Profile` (identity, vocabulary, anti-slop overrides) and `## Sample Excerpts` (few-shot examples).
 

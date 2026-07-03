@@ -58,24 +58,17 @@ export async function generateProfilePermissions(
 
   // 2. Process scripts permissions
   if (profile.permissions.scripts) {
-    for (const scriptRelPath of profile.permissions.scripts) {
-      if (platform === 'claude') {
-        // Claude wildcards
-        permissions.push(`Bash(python3 */.mkai/profiles/${profile.name}/${scriptRelPath}*)`);
-        permissions.push(`Bash(python */.mkai/profiles/${profile.name}/${scriptRelPath}*)`);
-        permissions.push(`Bash(*/.mkai/profiles/${profile.name}/${scriptRelPath}*)`);
+    for (const script of profile.permissions.scripts) {
+      const {command, path: scriptRelPath} = script;
 
-        permissions.push(`Bash(python3 ${realRoot}/profiles/${profile.name}/${scriptRelPath}*)`);
-        permissions.push(`Bash(python ${realRoot}/profiles/${profile.name}/${scriptRelPath}*)`);
-        permissions.push(`Bash(${realRoot}/profiles/${profile.name}/${scriptRelPath}*)`);
+      if (platform === 'claude') {
+        permissions.push(`Bash(${command} */.mkai/profiles/${profile.name}/${scriptRelPath}*)`);
+        permissions.push(`Bash(${command} ${realRoot}/profiles/${profile.name}/${scriptRelPath}*)`);
       } else {
-        // Gemini command prefixes
         const roots = [realRoot, mkaiSymlinkHome, mkaiSymlinkTilde];
         for (const root of roots) {
           const scriptFullPath = path.join(root, 'profiles', profile.name, scriptRelPath);
-          permissions.push(`command(python3 ${scriptFullPath})`);
-          permissions.push(`command(python ${scriptFullPath})`);
-          permissions.push(`command(${scriptFullPath})`);
+          permissions.push(`command(${command} ${scriptFullPath})`);
         }
       }
     }

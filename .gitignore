@@ -2,5 +2,6 @@ node_modules/
 dist/
 .data/
 config.yaml
-__pycache__/
-*.pyc
+**/__pycache__/
+**/*.pyc
+*.tmp.*

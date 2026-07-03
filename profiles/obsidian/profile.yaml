@@ -18,6 +18,8 @@ hooks:
   - SessionStart
   - PreToolUse
   - TaskCompleted
+  - PostCompact
+  - Stop
 
 requires: []
 conflicts: []
@@ -26,4 +28,5 @@ permissions:
   skills:
     - obsidian
   scripts:
-    - skills/obsidian/scripts/obsidian.py
+    - command: node
+      path: skills/obsidian/dist/scripts/index.js

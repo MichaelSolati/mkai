@@ -20,7 +20,8 @@ This command analyzes samples of your writing and creates a personalized voice p
 Run:
 
 ```bash
-python3 ~/.mkai/profiles/obsidian/skills/obsidian/scripts/obsidian.py read identity/writing-voice.md
+OBS="node ~/.mkai/profiles/obsidian/skills/obsidian/dist/scripts/index.js"
+$OBS read identity/writing-voice.md
 ```
 
 - **If the file exists:** Tell the user: "You already have a voice profile. Running this will overwrite it. Do you want to continue?" Wait for confirmation before proceeding.
@@ -178,9 +179,14 @@ Prepare the following combined markdown in memory (do NOT write local files — 
 
 ```markdown
 ---
+title: "Writing Voice"
 type: reference
 tags: [identity, voice, writing]
+created: YYYY-MM-DD
+updated: YYYY-MM-DD
 status: active
+related:
+  - "[[identity/me]]"
 ---
 
 # Writing Voice
@@ -260,19 +266,18 @@ Real excerpts from your published writing. Used as few-shot examples of your aut
 
 ## Step 6: Write to Vault
 
-Write the combined file to the vault:
+Write the combined file to the vault (frontmatter is already included in the content above — do NOT call `meta --set` separately):
 
 ```bash
-python3 ~/.mkai/profiles/obsidian/skills/obsidian/scripts/obsidian.py write identity/writing-voice.md "[CONTENT]"
+$OBS write identity/writing-voice.md "[CONTENT]"
 ```
 
-(Pass content via shell variable or temp file to handle special characters safely.)
+Pass content via a temp file to handle special characters safely. Fill in the `created` and `updated` fields with today's date (YYYY-MM-DD format).
 
-Then set metadata:
+Then run `refresh-links` to auto-discover and populate `related:` links:
 
 ```bash
-python3 ~/.mkai/profiles/obsidian/skills/obsidian/scripts/obsidian.py meta identity/writing-voice.md \
-  --set type=reference --set status=active
+$OBS refresh-links identity/writing-voice.md --bidirectional
 ```
 
 ## Step 7: Summary

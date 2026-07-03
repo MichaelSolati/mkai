@@ -12,7 +12,7 @@ allowed-tools:
 
 # /design-doc — Write a Design Document in Your Voice
 
-Load the **my-voice** skill from `~/.mkai/profiles/writing/skills/my-voice/SKILL.md`. It will instruct you to load your voice profile from Obsidian via `python3 ~/.mkai/profiles/obsidian/skills/obsidian/scripts/obsidian.py read identity/writing-voice.md`. If the vault file doesn't exist, tell the user to run `/voice-setup` first.
+Load the **my-voice** skill from `~/.mkai/profiles/writing/skills/my-voice/SKILL.md`. It will instruct you to load your voice profile from Obsidian via `node ~/.mkai/profiles/obsidian/skills/obsidian/dist/scripts/index.js read identity/writing-voice.md`. If the vault file doesn't exist, tell the user to run `/voice-setup` first.
 
 ## Your Task
 

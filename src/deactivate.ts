@@ -87,7 +87,17 @@ export async function deactivateProfile(
     target.platform,
     target.kind === 'project' ? target.projectPath : undefined,
   );
-  await removeDispatcher(targetDir, target.platform);
+
+  const remainingState = await readState();
+  const stillActive = remainingState.activations.some(
+    a =>
+      a.platform === target.platform &&
+      a.target === target.kind &&
+      (target.kind === 'global' || a.projectPath === target.projectPath),
+  );
+  if (!stillActive) {
+    await removeDispatcher(targetDir, target.platform);
+  }
 
   const profile = await findProfile(profileName);
   if (profile) {

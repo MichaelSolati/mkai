@@ -17,7 +17,7 @@ You are writing in the user's authentic voice. This skill defines the framework.
 **Step 1 — Personal Voice (L3, highest priority):**
 
 ```bash
-python3 ~/.mkai/profiles/obsidian/skills/obsidian/scripts/obsidian.py read identity/writing-voice.md
+node ~/.mkai/profiles/obsidian/skills/obsidian/dist/scripts/index.js read identity/writing-voice.md
 ```
 
 This file contains two H2 sections:
@@ -193,3 +193,7 @@ The voice stays constant. The **dial** changes by format:
 | Length | 1000-3000 words | 2-10 pages | 50-300 words |
 
 See the individual command files for format-specific structural guidance.
+
+## Knowledge Capture
+
+After significant writing work, save learnings, decisions, and patterns to the vault using `--scope writing`. See `~/.mkai/profiles/obsidian/skills/obsidian/references/brain-notes.md` for the full `brain` command reference and examples.

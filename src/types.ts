@@ -1,5 +1,10 @@
 export type Platform = 'claude' | 'gemini';
 
+export interface ScriptPermission {
+  command: string;
+  path: string;
+}
+
 export interface ProfileYaml {
   name: string;
   description: string;
@@ -12,7 +17,7 @@ export interface ProfileYaml {
   conflicts: string[];
   permissions?: {
     skills?: string[];
-    scripts?: string[];
+    scripts?: ScriptPermission[];
   };
 }
 
