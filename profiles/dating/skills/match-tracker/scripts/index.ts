@@ -242,7 +242,8 @@ program
   .command('view-my-profile')
   .description('Read your personal dossier (quick facts, notes, preferences, dealbreakers, etc.).')
   .option('--section <section>', 'Read only a specific section heading from the profile')
-  .action(async opts => run('view-my-profile', () => makeClient().anecdotes.viewProfile(opts.section)));
+  .option('--include-voice', 'Also include voice samples in the response')
+  .action(async opts => run('view-my-profile', () => makeClient().anecdotes.viewProfile(opts.section, {includeVoice: opts.includeVoice})));
 
 program
   .command('update-my-profile')

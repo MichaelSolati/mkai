@@ -13,7 +13,7 @@ allowed-tools:
 
 Script: `node ~/.mkai/profiles/obsidian/skills/obsidian/dist/scripts/index.js`
 
-Alias for brevity: `OBS="node ~/.mkai/profiles/obsidian/skills/obsidian/dist/scripts/index.js"`
+> **Notation:** In this document, `$OBS` is a readability shorthand for the full script path above. It is **not** a shell variable to set — do not add it to `.bashrc`, `.zshrc`, or export it. When running Bash commands, substitute the full path directly every time.
 
 ## Discovering Commands
 

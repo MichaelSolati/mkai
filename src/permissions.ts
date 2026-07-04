@@ -62,8 +62,11 @@ export async function generateProfilePermissions(
       const {command, path: scriptRelPath} = script;
 
       if (platform === 'claude') {
-        permissions.push(`Bash(${command} */.mkai/profiles/${profile.name}/${scriptRelPath}*)`);
-        permissions.push(`Bash(${command} ${realRoot}/profiles/${profile.name}/${scriptRelPath}*)`);
+        const claudeRoots = [mkaiSymlinkTilde, mkaiSymlinkHome, realRoot];
+        for (const root of claudeRoots) {
+          const scriptFullPath = path.join(root, 'profiles', profile.name, scriptRelPath);
+          permissions.push(`Bash(${command} ${scriptFullPath}*)`);
+        }
       } else {
         const roots = [realRoot, mkaiSymlinkHome, mkaiSymlinkTilde];
         for (const root of roots) {

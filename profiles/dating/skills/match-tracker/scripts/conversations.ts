@@ -48,7 +48,7 @@ export class ConversationsNamespace {
 
     if (!dateEntry) {
       // Date section doesn't exist — insert a new one in chronological order
-      const nextDateEntry = toc.find(h => h.level === 2 && h.heading > dateStr);
+      const nextDateEntry = toc.find(h => h.level === 2 && /^\d{4}-\d{2}-\d{2}$/.test(h.heading) && h.heading > dateStr);
       const insertIdx = nextDateEntry ? nextDateEntry.line - 1 : lines.length;
       lines.splice(insertIdx, 0, '', `## ${dateStr}`, '', ...msgLines, '', '---');
       return lines.join('\n');

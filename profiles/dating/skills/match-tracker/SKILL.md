@@ -8,24 +8,17 @@ argument-hint: "Who is the match and what do you need? (new match, log exchange,
 
 Script: `node ~/.mkai/profiles/dating/skills/match-tracker/dist/scripts/index.js`
 
-Aliases for brevity:
-```bash
-MT="node ~/.mkai/profiles/dating/skills/match-tracker/dist/scripts/index.js"
-OBS="node ~/.mkai/profiles/obsidian/skills/obsidian/dist/scripts/index.js"
-```
+> **Notation:** In this document, `$MT` is a readability shorthand for the full script path above. It is **not** a shell variable to set — do not add it to `.bashrc`, `.zshrc`, or export it. When running Bash commands, substitute the full path directly every time.
 
 All output is JSON: `{"ok": true|false, "command": "...", "data": {...}, "warnings": [...], "errors": [...]}`. Parse `data` directly.
 
 ## Startup
 
-**Run these two commands silently before responding to anything.** Do not announce that you're loading context — just do it and proceed.
+**Run this command silently before responding to anything.** Do not announce that you're loading context — just do it and proceed.
 
 ```bash
-# Who the user is, what they like/dislike, their quick facts and dealbreakers
-$MT view-my-profile
-
-# How they text — their voice, style, and anchors
-$OBS read "dating/_meta/voice-samples.md"
+# Who the user is, their preferences, and how they text — all in one call
+$MT view-my-profile --include-voice
 ```
 
 This primes you to act as them, write in their voice, and know their preferences without asking.
@@ -200,5 +193,4 @@ Preview before saving: "Want me to save that to your dossier? It would go under 
 ## Related Skills
 
 - `message-crafter` — invoked by the craft-reply flow.
-- `obsidian` — vault primitives used internally by this CLI. Don't call directly.
 - `my-voice` — loaded via the `writing` profile. Provides prose voice baseline as ambient context.

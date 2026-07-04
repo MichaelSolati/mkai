@@ -39,6 +39,7 @@ export interface ProfileResult {
   section?: string;
   content?: string;
   profile?: string | null;
+  voice_samples?: string | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -153,17 +154,19 @@ export class AnecdotesNamespace {
     return {path: VOICE_SAMPLES, sample_count: content.split('\n').filter(l => l.trim()).length};
   }
 
-  async viewProfile(section?: string): Promise<ProfileResult> {
+  async viewProfile(section?: string, opts: {includeVoice?: boolean} = {}): Promise<ProfileResult> {
     if (!(await this.client.notes.exists(MY_PROFILE))) return {profile: null};
     const raw = await this.client.notes.readRaw(MY_PROFILE);
-    if (!section) return {profile: raw};
+    const voice_samples = opts.includeVoice ? (await this.client.notes.readRaw(VOICE_SAMPLES)) : undefined;
+
+    if (!section) return {profile: raw, ...(opts.includeVoice ? {voice_samples} : {})};
 
     const lines = (raw ?? '').split('\n');
     const headingIdx = lines.findIndex(l => l === `## ${section}` || l === `# ${section}`);
     if (headingIdx === -1) throw new CLIError(`Section '${section}' not found in profile`);
     const nextHeading = lines.findIndex((l, i) => i > headingIdx && /^#{1,6} /.test(l));
     const content = (nextHeading === -1 ? lines.slice(headingIdx + 1) : lines.slice(headingIdx + 1, nextHeading)).join('\n').trim();
-    return {section, content};
+    return {section, content, ...(opts.includeVoice ? {voice_samples} : {})};
   }
 
   async updateProfile(section: string, content: string, opts: {operation?: string} = {}): Promise<{section: string; operation: string; warnings: string[]}> {
