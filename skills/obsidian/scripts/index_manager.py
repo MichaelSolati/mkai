@@ -336,7 +336,6 @@ def _build_vault_index_content(client: ObsidianClient, *, seed: bool = True) -> 
     - Skips ``_meta`` and every folder, at any depth, that a skill-ignore pattern matches.
     - For each sphere: links its ``index.md``, each type folder that has an ``index.md``
       (``decisions/index.md``), and one level of sub-folders that have an index or typed folders.
-    - Appends a ``## Sessions`` section when session files are present.
     - With ``seed=False`` it never writes to the vault (not even the skill-ignore file).
     - Writes ``---\\nupdated: YYYY-MM-DD\\n---\\n`` frontmatter.
     """
@@ -402,20 +401,6 @@ def _build_vault_index_content(client: ObsidianClient, *, seed: bool = True) -> 
                     lines.append(f"  - [[{sphere}/{sub}/{td}/index|{td.capitalize()}]]")
 
         lines.append("")
-
-    # Sessions section
-    try:
-        sess_files = client.list_folder("_meta/sessions")
-        n_sessions = sum(1 for f in sess_files if f.endswith(".md"))
-        if n_sessions:
-            lines.append("## Sessions")
-            lines.append(f"- {n_sessions} session file(s) in `_meta/sessions/`")
-            lines.append("")
-    except ObsidianError as e:
-        if e.fatal:
-            raise
-    except Exception as e:  # noqa: BLE001
-        warn_swallowed(e)
 
     return "\n".join(lines)
 

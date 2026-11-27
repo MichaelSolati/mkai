@@ -109,4 +109,4 @@ Capture a note when:
 - Your understanding shifted, through a corrected assumption or a new insight.
 - A question is unresolved but worth tracking.
 
-Don't capture routine task completion. Session summaries in `_meta/sessions/` cover that.
+Don't capture routine task completion.

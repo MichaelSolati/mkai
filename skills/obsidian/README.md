@@ -71,7 +71,7 @@ wrong place does not show up in the error.
 | Folders | `folder-create` `folder-delete` `folder-rename` `folder-move` |
 | Links | `backlinks` `add-link` `refresh-links` |
 | Brain | `brain` `whoami` |
-| Session | `active` `recent-sessions` `periodic` `commands` `open` |
+| Session | `active` `periodic` `commands` `open` |
 | Vault | `vault-status` `link-health` `index-update` `setup` |
 | Credentials | `auth set` `auth status` `auth clear` `auth trust` |
 

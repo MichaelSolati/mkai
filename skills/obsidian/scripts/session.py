@@ -1,7 +1,7 @@
 """session.py — Session, periodic, commands, and open operations.
 
 Commands exported (registered in DISPATCH):
-  active, recent-sessions, whoami, periodic, commands, open
+  active, whoami, periodic, commands, open
 
 Stdlib only.  Python 3.10+.
 """
@@ -63,80 +63,6 @@ def cmd_whoami(
     print(f"Identity: {id_path}")
     for key, val in fm.items():
         print(f"  {key}: {format_value(val)}")
-
-
-# ---------------------------------------------------------------------------
-# cmd_recent_sessions
-# ---------------------------------------------------------------------------
-
-
-_STAMP = re.compile(r"^(\d{4})-?(\d{2})-?(\d{2})-(\d{6})")
-
-
-def _session_sort_key(path: str) -> str:
-    """Sort key that reads ``YYYY-MM-DD-HHMMSS`` and the older ``YYYYMMDD-HHMMSS`` alike."""
-    name = path.rsplit("/", 1)[-1]
-    m = _STAMP.match(name)
-    return "".join(m.groups()) + name[m.end():]
-
-
-def cmd_recent_sessions(
-    client: ObsidianClient,
-    args,
-    **_kw,
-) -> None:
-    """Print the N most-recent session files from ``_meta/sessions/``.
-
-    Args consumed
-    -------------
-    args.top : int  (default 3)
-        How many session files to fetch and print.
-
-    Session files are named ``YYYY-MM-DD-HHMMSS.md``; sorting them
-    descending by filename gives newest-first ordering. A file without
-    that timestamp (a README, say) is not a session and is left out.
-    """
-    top: int = getattr(args, "top", None) or 3
-
-    try:
-        res = client.request("GET", "/vault/_meta/sessions/")
-    except ObsidianError as e:
-        if e.fatal:
-            raise
-        if e.status != 404:  # a failed listing is not an empty folder
-            print(f"[warn] Could not list _meta/sessions/: {e}", file=sys.stderr)
-            return
-        print("No session files found in _meta/sessions/.")
-        return
-
-    raw_files: list[str] = res.get("files", []) if isinstance(res, dict) else []  # type: ignore[union-attr]
-
-    # Keep only timestamp-named .md files (not a README), build full vault paths, sort desc (newest first)
-    session_files = sorted(
-        [f"_meta/sessions/{f}" for f in raw_files if f.endswith(".md") and _STAMP.match(f)],
-        key=_session_sort_key,
-        reverse=True,
-    )[:top]
-
-    if not session_files:
-        print("No session files found in _meta/sessions/.")
-        return
-
-    for path in session_files:
-        print(f"\n{'=' * 60}")
-        print(f"# {path}")
-        print("=" * 60)
-        try:
-            note = client.request(
-                "GET",
-                f"/vault/{path}",
-                accept="application/vnd.olrapi.note+json",
-            )
-            print_note(note)
-        except ObsidianError as e:
-            if e.fatal:
-                raise
-            print(f"  (Error reading {path}: {e})")
 
 
 # ---------------------------------------------------------------------------

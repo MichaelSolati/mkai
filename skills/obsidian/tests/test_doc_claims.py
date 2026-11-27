@@ -114,7 +114,7 @@ def _():
     env = {**os.environ, "OBSIDIAN_CONFIG_DIR": make_config_dir()}
     env.pop("OBSIDIAN_API_KEY", None)
     port = dead_port()
-    for cmd in (["recent-sessions"], ["periodic", "daily"], ["read", "a.md"], ["list"], ["whoami"]):
+    for cmd in (["periodic", "daily"], ["read", "a.md"], ["list"], ["whoami"]):
         r = subprocess.run([sys.executable, str(SCRIPT), "--url", f"http://127.0.0.1:{port}", *cmd],
                            capture_output=True, encoding="utf-8", errors="replace", env=env)
         assert_eq(r.returncode, 3, f"{cmd} exit code (stderr: {r.stderr!r})")

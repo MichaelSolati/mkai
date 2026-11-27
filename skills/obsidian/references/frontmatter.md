@@ -23,10 +23,6 @@ obsidian.py meta "projects/my-project.md" --set owner=alex priority=high
 
 `brain` writes `title`, `type` (`decision`, `pattern`, `mistake`, `question`, or `learning`), `scope`, `created`, `updated`, `tags`, and `related`. For details, see `brain-notes.md`.
 
-## Session notes
-
-Session summary files in `_meta/sessions/` use `date` and `spheres` (a list such as `projects` or `personal`). The skill reads them with `recent-sessions`. The skill doesn't create them; you or your tools do.
-
 ## Identity
 
 Keep your persona in `identity/me.md`. `whoami` prints its frontmatter, so an agent can fill in fields such as `author` or `owner` when it captures knowledge for you.

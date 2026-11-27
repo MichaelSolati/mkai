@@ -1,6 +1,6 @@
 ---
 name: obsidian
-description: "Query and manage an Obsidian vault through the Local REST API plugin. Use when saving knowledge, loading project context, checking vault health, reading or writing notes, searching, capturing brain entries (decisions, patterns, mistakes, questions, learnings), or running vault maintenance. Don't use for general file operations, non-Obsidian markdown files, or when Obsidian isn't running."
+description: "Read, search, and write the user's Obsidian vault (their notes, second brain, or knowledge base) through the Local REST API plugin. Use whenever the user mentions their vault, Obsidian notes, daily or weekly notes, wikilinks, backlinks, or orphan and broken links, or asks you to remember, save, recall, or look up a decision, pattern, mistake, or learning, even if they don't say 'Obsidian'. Also use it to load their identity and recent session context when you start work on a project. Don't use it for ordinary files in a repo, markdown that isn't part of the vault, or general note-taking questions."
 allowed-tools:
   - Bash
   - Read
@@ -15,6 +15,12 @@ python3 <skill-dir>/scripts/obsidian.py <command>
 ```
 
 `<skill-dir>` is the folder that contains this `SKILL.md`. Use its absolute path. The examples below shorten the command to `obsidian.py`.
+
+## When to use it
+
+- **Starting work on a project:** Run `whoami` to learn who the user is, `periodic daily` for what they wrote today, and `context "<the project or topic>" --top 3` for related notes. Nothing loads this for you, so skipping it means working without the user's own history.
+- **Remembering something:** When the user states or asks you to remember a decision, pattern, mistake, question, or learning, save it with `brain`. If you notice one they haven't mentioned, offer first ("Want me to save that as a decision?"). The vault is theirs, and a note they didn't ask for is a surprise they have to find and clean up.
+- **Looking something up:** Use `context` or `search` and read only the top results. Don't read the vault note by note.
 
 ## Set up and the API key
 
@@ -35,7 +41,7 @@ Never ask the user to paste the key into the conversation, and never put it in a
 
 | Exit code | Meaning | What to do |
 |---|---|---|
-| 1 | Any other error, such as a bad path, a refused write, or a bad setting. | An error that comes from Obsidian, such as HTTP 404 or 500, prints JSON `{"error": "..."}` on stderr. Refused input (a collision, a bad path, an empty name, an ambiguous heading) prints a plain message, and so do `relate` and `refresh-links` when they can't update `related:` (`Failed to update related: ...`). `setup` prints a plain-text `[OK]`/`[!!]` report. `folder-move`, `folder-rename`, and `folder-delete` exit 1 when only part of the work happened: they finish what they can, list each file that failed (and each note whose links they couldn't update) on stderr, and say to run the same command again. Read it and fix the cause. Running again finishes the files that did not move or delete. A note whose links could not be updated needs a hand edit, which stderr says; a rerun does not fix it. A 3xx answer from Obsidian (the skill never follows redirects and ignores proxy environment variables, so the key stays on that host), a `config.json` that is not valid JSON or not UTF-8 text (the skill will not overwrite it), and a config folder it cannot write to also exit 1 and print JSON `{"error": "..."}` on stderr. These best-effort failures still exit 0: a failed index add, a failed vault-index rebuild, a failed index retitle, and, for a single-note `move` or `rename`, a linking note that can't be read or updated (a warning only). `backlinks` and `delete --dry-run` print `[warn] could not read <note>, so its links were not checked` and exit 0. Any command that scans the vault for links (`backlinks`, `delete --dry-run`, `link-health`, and the link fix after a `move`, `rename`, or folder command) skips a folder Obsidian can't list and prints `[obsidian] could not list <folder>: <message>, so what is under it was not checked.` on stderr; the exit code does not change. |
+| 1 | Any other error, such as a bad path, a refused write, or a bad setting. | An error from Obsidian, such as HTTP 404 or 500, prints JSON `{"error": "..."}` on stderr. Refused input (a collision, a bad path, an empty name, an ambiguous heading) prints a plain message. `folder-move`, `folder-rename`, and `folder-delete` exit 1 when only part of the work happened: they finish what they can and list each failure on stderr. Read it, fix the cause, and run the same command again. `references/command-notes.md` has the full list. |
 | 2 | The command line is wrong: a missing or unknown argument, a refused `--key` flag, or a `--top` value below 1 or not a number. | Fix the command. A key is never passed as an argument; use `auth set`. |
 | 3 | Obsidian isn't reachable, or it didn't answer in time. | Ask the user to open Obsidian and enable the Local REST API plugin. If it's already open, wait a moment and try again. |
 | 4 | The key is missing or invalid, or its file is too permissive. `setup` exits 1 when the key is missing, after it prints its report. | Follow the `fix` list in the JSON error. |
@@ -76,7 +82,7 @@ obsidian.py link-health --top 20
 | Folders | `folder-create`, `folder-delete`, `folder-rename`, `folder-move` |
 | Links | `backlinks`, `add-link`, `refresh-links` |
 | Brain | `brain`, `whoami` |
-| Session | `active`, `recent-sessions`, `periodic`, `commands`, `open` |
+| Session | `active`, `periodic`, `commands`, `open` |
 | Vault | `vault-status`, `link-health`, `index-update`, `setup` |
 | Credentials | `auth set`, `auth status`, `auth clear`, `auth trust` |
 
@@ -100,15 +106,15 @@ New content doesn't overwrite existing notes by accident. If your new name slugi
 - **`read` and `meta`:** Use `read` to fetch a note's body. Use `meta` to inspect or update frontmatter without touching the body.
 - **`init`:** Create a new note with standard frontmatter instead of a bare `write`. See `references/frontmatter.md`.
 - **`write` and `append`:** Create the note if it's missing. `write` replaces an existing note at the exact path you give, and `append` adds to it.
-- **`patch`, `meta`, `inject`, and `section-*`:** Change part of a note that already exists. They fail on a missing note and never create one.
-- **`delete` and `move`:** Run `delete --dry-run` first to list the notes that link to the target (Wikilinks and Markdown links; the note's own entry in its folder index is left out, since `delete` removes it). `move` of a note that doesn't exist stops with `<path> not found.` and exit 1. Add `--prune` to also remove a folder that's left with only an untouched index. Without it, the command prints a hint.
-- **`patch` and `inject`:** Edit one heading section instead of rewriting the file. `inject` and the `section-*` commands keep the note's line endings (CRLF stays CRLF) and whether it ends with a newline.
-- **Headings:** Headings follow CommonMark: closing `#`s (`## Title ##`), up to 3 spaces of indent, and `===` or `---` underlines count. `#` lines in frontmatter and code don't. `inject` and the `section-*` commands use the first of several matching headings and print the count on stderr. Pass the heading text without the leading `#`s. `section-rename` refuses an empty or multi-line new heading and updates `[[note#Old]]` links to the heading across the vault (it reads every note). `section-move` refuses to move a section into its own child.
-- **Heading names:** `read --heading` and `patch --target` accept a heading's text (`Goals`) or its path (`Project::Goals`). If two headings share the text, the command lists their full paths so you can pick one. `patch --create-if-missing` creates a heading that doesn't exist.
-- **`relate` and `refresh-links`:** Keep wikilinks current. Both rewrite the `related:` field from search results. `relate` also prints the matches, and `--dry-run` previews either one. With `--bidirectional`, a back-link that fails is listed on one stderr line (`[obsidian] Could not add the back-link to ...`) and the command still exits 0. `add-link` exits 1 if it can't write the link.
-- **`backlinks`:** Reads every note and lists the ones that link to the note, in path order. It counts wikilinks, embeds, and Markdown links, ignores case and code, and includes the folder `index.md` entry.
-- **`vault-status` and `link-health`:** Check the vault after bulk changes or when the index might be stale. `link-health` ignores case, and counts Markdown links to notes (relative paths, `%20`, `<...>`) as backlinks. It never reports them as broken, and it skips external links. If it can't read a note, it names the note on stderr (`[obsidian] could not read N note(s), so orphans may be wrong: ...`) after the report, since that note's links are missing from the count, and still exits 0.
+- **`patch`, `meta`, `inject`, and `section-*`:** Change part of a note that already exists. They fail on a missing note and never create one. `patch` and `inject` edit one heading section instead of rewriting the file, and keep the note's line endings.
+- **Headings:** Pass the heading's text without the leading `#`s (`Goals`), or its path (`Project::Goals`) when two headings share the text. The command lists the full paths if it can't tell.
+- **`delete` and `move`:** Run `delete --dry-run` first to list the notes that link to the target. Moves keep links working.
+- **`relate` and `refresh-links`:** Keep a note's `related:` wikilinks current from search results. `--dry-run` previews.
+- **`backlinks`:** List the notes that link to a note.
+- **`vault-status` and `link-health`:** Check the vault after bulk changes. `link-health` reports orphans and broken links.
 - **`periodic`:** Read today's daily note, or the weekly or monthly note, for current context.
 - **`whoami`:** Read the identity note's frontmatter (`identity/me.md` by default) to learn who the user is.
+
+The exact rules for headings, links, moves, and partial failures are in `references/command-notes.md`. Read it when a command behaves in a way this page doesn't explain.
 
 For the folder layout, see `references/vault-structure.md`. For DQL and search patterns, see `references/queries.md`.

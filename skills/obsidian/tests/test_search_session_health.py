@@ -8,7 +8,6 @@ from __future__ import annotations
 import contextlib
 import io
 import os
-import re
 import subprocess
 import sys
 import tempfile
@@ -293,16 +292,15 @@ def _():
         assert_not_in("No related notes found", r.stdout)
 
 
-@test("cli: relate, context and recent-sessions with a rejected key fail loudly")
+@test("cli: relate, context and whoami with a rejected key fail loudly")
 def _():
     with rejecting_server() as port:
         url = f"http://127.0.0.1:{port}"
-        for args in (("relate", "a.md"), ("context", "topic"), ("recent-sessions",), ("whoami",)):
+        for args in (("relate", "a.md"), ("context", "topic"), ("whoami",)):
             r = cli(url, *args)
             assert_eq(r.returncode, 4, f"{args}: {r.stdout}{r.stderr}")
             assert_in("rejected the API key", r.stderr + r.stdout)
             assert_not_in("No related notes found", r.stdout)
-            assert_not_in("No session files found", r.stdout)
             assert_not_in(KEY, r.stdout + r.stderr)
 
 
@@ -503,7 +501,7 @@ def _():
 @test("cli: --top below 1 is a usage error (exit 2) on every command that takes it")
 def _():
     with harness_full() as (run, _seed):
-        for cmd in (("recent-sessions",), ("context", "q"), ("relate", "a.md"), ("refresh-links", "a.md"), ("link-health",)):
+        for cmd in (("context", "q"), ("relate", "a.md"), ("refresh-links", "a.md"), ("link-health",)):
             for bad in ("-1", "0", "x"):
                 r = run(*cmd, "--top", bad, expect_ok=False)
                 assert_eq(r.returncode, 2, f"{cmd} {bad}")
@@ -549,35 +547,7 @@ def _():
         raise AssertionError("no SystemExit")
 
 
-# -- D3: recent-sessions and whoami -----------------------------------------
-
-SESSIONS = {"_meta/sessions/20260101-000000.md": "one", "_meta/sessions/20260102-000000.md": "two"}
-
-
-@test("recent-sessions: a fatal status listing or reading propagates")
-def _():
-    for status in FATAL_STATUSES:
-        c = StubClient(SESSIONS)
-        c.fail[("GET", "_meta/sessions/")] = status
-        assert_eq(raises(lambda: session.cmd_recent_sessions(c, ns(top=3))).status, status)
-        c = StubClient(SESSIONS)
-        c.fail[("GET", "_meta/sessions/20260102-000000.md")] = status
-        assert_eq(raises(lambda: session.cmd_recent_sessions(c, ns(top=3))).status, status)
-
-
-@test("recent-sessions: output contract for the normal and empty cases")
-def _():
-    out, _err = capture(lambda: session.cmd_recent_sessions(StubClient({}), ns(top=3)))
-    assert_eq(out, "No session files found in _meta/sessions/.\n")
-    out, _err = capture(lambda: session.cmd_recent_sessions(StubClient(SESSIONS), ns(top=1)))
-    assert_in("# _meta/sessions/20260102-000000.md", out)
-    assert_in("two", out)
-    assert_not_in("20260101", out)
-    c = StubClient(SESSIONS)
-    c.fail[("GET", "_meta/sessions/20260102-000000.md")] = 500
-    out, _err = capture(lambda: session.cmd_recent_sessions(c, ns(top=1)))
-    assert_in("(Error reading _meta/sessions/20260102-000000.md:", out)
-
+# -- D3: whoami -----------------------------------------
 
 @test("whoami: prints the identity frontmatter; 404 prints the hint; a fatal status propagates")
 def _():
@@ -790,19 +760,6 @@ def _():
     assert_in("[[c.md]]", out)
 
 
-@test("recent-sessions: a 500 listing the folder warns with the error and is not reported as empty")
-def _():
-    c = StubClient(SESSIONS)
-    c.fail[("GET", "_meta/sessions/")] = 500
-    out, err = capture(lambda: session.cmd_recent_sessions(c, ns(top=3)))
-    assert_not_in("No session files found", out)
-    assert_not_in("No session files found", err)
-    assert_in("stub failure 500", err)
-    c = StubClient({})  # a missing folder (404) keeps the contract text
-    out, _err = capture(lambda: session.cmd_recent_sessions(c, ns(top=3)))
-    assert_eq(out, "No session files found in _meta/sessions/.\n")
-
-
 @test("find_related: the snippet skips frontmatter and horizontal rules, and keeps text between two rules")
 def _():
     notes = {"a.md": {"tags": ["alpha"], "text": "x"},
@@ -830,15 +787,6 @@ def _():
     assert_in("#ok", out)
     assert_in("#nocount", out)
     assert_not_in("junk", out)
-
-
-@test("recent-sessions: a file without a timestamp name (README.md) is left out")
-def _():
-    with harness_full() as (run, seed):
-        seed({"_meta/sessions/2026-11-21-100000.md": "# Stamped\n", "_meta/sessions/README.md": "# Readme\n"})
-        out = run("recent-sessions", "--top", "3").stdout
-        heads = list(dict.fromkeys(re.findall(r"^# (_meta/sessions/\S+)", out, re.M)))
-        assert_eq(heads, ["_meta/sessions/2026-11-21-100000.md"])
 
 
 @test("--help shows the usage text, the usage includes search --in, and no hook command is left")

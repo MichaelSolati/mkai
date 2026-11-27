@@ -46,7 +46,6 @@ Usage:
 
   obsidian active
   obsidian whoami
-  obsidian recent-sessions                   [--top N]
   obsidian periodic <period>                 [--date YYYY-MM-DD]
   obsidian commands                          [--exec ID]
   obsidian open <path>                       [--new-leaf]
@@ -296,9 +295,6 @@ def _build_parser() -> ArgumentParser:
     sub.add_parser("active", help="Read the currently focused note in Obsidian")
     sub.add_parser("whoami", help="Print the identity note's frontmatter")
 
-    s = sub.add_parser("recent-sessions", help="Print the most recent session notes")
-    s.add_argument("--top", type=_positive_int, default=3)
-
     s = sub.add_parser("periodic", help="Read a periodic note (daily/weekly/...)")
     s.add_argument("period", choices=["daily", "weekly", "monthly", "quarterly", "yearly"])
     s.add_argument("--date", help="YYYY-MM-DD (default: today)")
@@ -377,7 +373,6 @@ DISPATCH: dict[str, object] = {
     # session
     "active":          session.cmd_active,
     "whoami":          session.cmd_whoami,
-    "recent-sessions": session.cmd_recent_sessions,
     "periodic":        session.cmd_periodic,
     "commands":        session.cmd_commands,
     "open":            session.cmd_open,

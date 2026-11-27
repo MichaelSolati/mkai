@@ -477,14 +477,6 @@ def _():
     assert_not_in("_meta/index", out)
 
 
-@test("vault map: a Sessions section counts the session notes")
-def _():
-    c = stub({"alpha/index.md": "x", "_meta/sessions/a.md": "x", "_meta/sessions/b.md": "x", "_meta/sessions/c.txt": "x"})
-    out = _map(c)
-    assert_in("## Sessions\n- 2 session file(s) in `_meta/sessions/`", out)
-    assert_not_in("## Sessions", _map(stub({"alpha/index.md": "x"})))
-
-
 # -- E3: dry runs write nothing --------------------------------------------------
 
 def _requests(port: int, clear: bool = False) -> list[list[str]]:
@@ -512,7 +504,7 @@ def _():
     utils._skill_ignore_cache = None
     c = StubClient({})
     patterns = utils.load_skill_ignore(c, seed=False)
-    assert patterns, "template patterns expected"
+    assert_eq(patterns, [], "the template holds only comments, so no pattern is active")
     assert_eq(c.writes(), [])
     assert_eq(utils._skill_ignore_cache, None)
     utils.load_skill_ignore(c)
@@ -784,21 +776,6 @@ def _():
     assert_in("[obsidian] Index not updated", err)
 
 
-@test("vault map: a key rejected on the sessions listing warns, and other listing errors drop the section")
-def _():
-    c = stub()
-    c.fail[("GET", "_meta/sessions/")] = 401
-    err = quiet(lambda: index_manager.rebuild_vault_index(c))
-    assert_eq(err.count("[obsidian] Index not updated"), 1, err)
-    assert_not_in("_meta/index.md", [p for m, p in c.log if m == "PUT"])
-    for status in (404, 500):
-        c = stub({"_meta/sessions/s.md": "x"})
-        c.fail[("GET", "_meta/sessions/")] = status
-        assert_not_in("## Sessions", _map(c))
-    c = stub({"_meta/sessions/s.md": "x"})
-    assert_in("1 session file(s)", _map(c))
-
-
 @test("vault map: type folders are listed in sorted order")
 def _():
     from scripts.client import BRAIN_TYPE_DIRS
@@ -824,7 +801,7 @@ def _():
     utils._skill_ignore_cache = None
     c = StubClient({})
     c.fail[("PUT", "_meta/skill-ignore.md")] = 500
-    assert utils.load_skill_ignore(c), "template patterns expected"
+    assert_eq(utils.load_skill_ignore(c), [], "a failed seed still returns the template patterns (none)")
     utils._skill_ignore_cache = None
 
 

@@ -70,8 +70,6 @@ global/
 ```
 _meta/
   index.md            <- Map of the vault (rebuilt by `index-update`)
-  sessions/
-    YYYY-MM-DD-HHMMSS[-<sid>].md  <- Per-session summaries (read by `recent-sessions`)
 ```
 
 ---
@@ -109,12 +107,6 @@ related:
 ```
 
 Notes that `init` creates have `title`, `type`, `created`, `updated`, `status`, and `related: []`.
-
----
-
-## Session context
-
-`_meta/sessions/` holds one summary file per session, named by timestamp (`YYYY-MM-DD-HHMMSS.md`, with an optional `-<sid>` suffix). Each session writes its own file, so concurrent sessions never share state. `recent-sessions --top N` prints the latest N files (a file in that folder without a timestamp name, such as a README, is not a session and is skipped), which is how an agent restores recent context. The skill reads these files; it doesn't write them.
 
 ---
 
