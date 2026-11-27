@@ -8,6 +8,7 @@ from __future__ import annotations
 import contextlib
 import io
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -829,6 +830,24 @@ def _():
     assert_in("#ok", out)
     assert_in("#nocount", out)
     assert_not_in("junk", out)
+
+
+@test("recent-sessions: a file without a timestamp name (README.md) is left out")
+def _():
+    with harness_full() as (run, seed):
+        seed({"_meta/sessions/2026-11-21-100000.md": "# Stamped\n", "_meta/sessions/README.md": "# Readme\n"})
+        out = run("recent-sessions", "--top", "3").stdout
+        heads = list(dict.fromkeys(re.findall(r"^# (_meta/sessions/\S+)", out, re.M)))
+        assert_eq(heads, ["_meta/sessions/2026-11-21-100000.md"])
+
+
+@test("--help shows the usage text, the usage includes search --in, and no hook command is left")
+def _():
+    with harness_full() as (run, _seed):
+        out = run("--help").stdout
+        assert_in("obsidian search <query...>", out)
+        assert_in("--in", out.split("obsidian context")[0])
+        assert_not_in("hook", out.lower())
 
 
 if __name__ == "__main__":

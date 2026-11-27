@@ -356,7 +356,7 @@ def _():
         ("auth", secret),
         (secret,),
         ("tags", "--top", secret),
-        ("hooks", "install", "--agent", secret),
+        ("brain", secret),
         ("auth", "set", "--keychai", secret),
     )
     with tempfile.TemporaryDirectory() as d:

@@ -35,7 +35,7 @@ Never ask the user to paste the key into the conversation, and never put it in a
 
 | Exit code | Meaning | What to do |
 |---|---|---|
-| 1 | Any other error, such as a bad path, a refused write, or a bad setting. | An error that comes from Obsidian, such as HTTP 404 or 500, prints JSON `{"error": "..."}` on stderr. Refused input (a collision, a bad path, an empty name, an ambiguous heading) prints a plain message, and so do `relate` and `refresh-links` when they can't update `related:` (`Failed to update related: ...`). `hooks` prints `Error: ...` and `setup` prints a plain-text `[OK]`/`[!!]` report. `folder-move`, `folder-rename`, and `folder-delete` exit 1 when only part of the work happened: they finish what they can, list each file that failed (and each note whose links they couldn't update) on stderr, and say to run the same command again. Read it and fix the cause. Running again finishes the files that did not move or delete. A note whose links could not be updated needs a hand edit, which stderr says; a rerun does not fix it. A 3xx answer from Obsidian (the skill never follows redirects and ignores proxy environment variables, so the key stays on that host), a `config.json` that is not valid JSON or not UTF-8 text (the skill will not overwrite it), and a config folder it cannot write to also exit 1 and print JSON `{"error": "..."}` on stderr. These best-effort failures still exit 0: a failed index add, a failed vault-index rebuild, a failed index retitle, and, for a single-note `move` or `rename`, a linking note that can't be read or updated (a warning only). `backlinks` and `delete --dry-run` print `[warn] could not read <note>, so its links were not checked` and exit 0. Any command that scans the vault for links (`backlinks`, `delete --dry-run`, `link-health`, and the link fix after a `move`, `rename`, or folder command) skips a folder Obsidian can't list and prints `[obsidian] could not list <folder>: <message>, so what is under it was not checked.` on stderr; the exit code does not change. |
+| 1 | Any other error, such as a bad path, a refused write, or a bad setting. | An error that comes from Obsidian, such as HTTP 404 or 500, prints JSON `{"error": "..."}` on stderr. Refused input (a collision, a bad path, an empty name, an ambiguous heading) prints a plain message, and so do `relate` and `refresh-links` when they can't update `related:` (`Failed to update related: ...`). `setup` prints a plain-text `[OK]`/`[!!]` report. `folder-move`, `folder-rename`, and `folder-delete` exit 1 when only part of the work happened: they finish what they can, list each file that failed (and each note whose links they couldn't update) on stderr, and say to run the same command again. Read it and fix the cause. Running again finishes the files that did not move or delete. A note whose links could not be updated needs a hand edit, which stderr says; a rerun does not fix it. A 3xx answer from Obsidian (the skill never follows redirects and ignores proxy environment variables, so the key stays on that host), a `config.json` that is not valid JSON or not UTF-8 text (the skill will not overwrite it), and a config folder it cannot write to also exit 1 and print JSON `{"error": "..."}` on stderr. These best-effort failures still exit 0: a failed index add, a failed vault-index rebuild, a failed index retitle, and, for a single-note `move` or `rename`, a linking note that can't be read or updated (a warning only). `backlinks` and `delete --dry-run` print `[warn] could not read <note>, so its links were not checked` and exit 0. Any command that scans the vault for links (`backlinks`, `delete --dry-run`, `link-health`, and the link fix after a `move`, `rename`, or folder command) skips a folder Obsidian can't list and prints `[obsidian] could not list <folder>: <message>, so what is under it was not checked.` on stderr; the exit code does not change. |
 | 2 | The command line is wrong: a missing or unknown argument, a refused `--key` flag, or a `--top` value below 1 or not a number. | Fix the command. A key is never passed as an argument; use `auth set`. |
 | 3 | Obsidian isn't reachable, or it didn't answer in time. | Ask the user to open Obsidian and enable the Local REST API plugin. If it's already open, wait a moment and try again. |
 | 4 | The key is missing or invalid, or its file is too permissive. `setup` exits 1 when the key is missing, after it prints its report. | Follow the `fix` list in the JSON error. |
@@ -79,7 +79,6 @@ obsidian.py link-health --top 20
 | Session | `active`, `recent-sessions`, `periodic`, `commands`, `open` |
 | Vault | `vault-status`, `link-health`, `index-update`, `setup` |
 | Credentials | `auth set`, `auth status`, `auth clear`, `auth trust` |
-| Hooks | `hooks status`, `hooks install`, `hooks uninstall` |
 
 Run `--help` for the full usage block, or add it to any command to see its flags.
 
@@ -113,16 +112,3 @@ New content doesn't overwrite existing notes by accident. If your new name slugi
 - **`whoami`:** Read the identity note's frontmatter (`identity/me.md` by default) to learn who the user is.
 
 For the folder layout, see `references/vault-structure.md`. For DQL and search patterns, see `references/queries.md`.
-
-## Hooks
-
-Hooks are optional. They let an agent load your vault context at session start, write a session note at the end, and block writes to its native memory folders. Nothing is installed unless the user asks.
-
-If the user runs `/obsidian hooks` or asks about hooks:
-
-1. Read `references/hooks.md`.
-2. Run `obsidian.py hooks status` and show the output. It lists each hook for Claude Code and the universal `.agents/` format, globally and for the current project.
-3. Ask which hooks they want, for which agent, and whether globally or for this project.
-4. Run `obsidian.py hooks install <names> --agent <agent> --scope <scope> --dry-run`, show the change, and run it again without `--dry-run` only after they confirm.
-
-Never install or uninstall a hook on your own. The commands only touch entries this skill wrote, and leave every other hook alone. To remove one, run `obsidian.py hooks uninstall <name>`.

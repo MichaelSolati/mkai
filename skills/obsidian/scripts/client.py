@@ -50,7 +50,7 @@ class ObsidianError(Exception):
     """Raised for HTTP or connectivity failures from the Obsidian REST API.
 
     ``kind`` says what went wrong; callers branch on it:
-      offline  Obsidian is not running or unreachable (status 3, exit 3; hooks key off this)
+      offline  Obsidian is not running or unreachable (status 3, exit 3)
       tls      TLS pin mismatch or other TLS failure (status 5, exit 5)
       auth     Obsidian rejected the API key (status 401 or 403, exit 4)
       config   bad configuration, such as an invalid API URL (status 1, exit 1)
@@ -214,7 +214,7 @@ class ObsidianClient:
         ObsidianError
             status=HTTP code on HTTP 4xx/5xx.
             status=3 on URLError (Obsidian offline / unreachable) — exit
-            code 3 is the sentinel that callers and hooks use to detect
+            code 3 is the sentinel that callers use to detect
             "Obsidian is not running".
             status=5 when the TLS certificate doesn't match the pinned fingerprint.
             status=401 or 403 when Obsidian rejects the API key.

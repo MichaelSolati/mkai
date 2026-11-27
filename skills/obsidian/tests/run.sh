@@ -29,7 +29,6 @@ SUITES=(
     "test_folder_safety.py"
     "test_links_sections.py"
     "test_indexes.py"
-    "test_hooks.py"
     "test_search_session_health.py"
     "test_final_fixes.py"
 )

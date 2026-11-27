@@ -25,7 +25,7 @@ obsidian.py meta "projects/my-project.md" --set owner=alex priority=high
 
 ## Session notes
 
-Session summary files in `_meta/sessions/` use `date` and `spheres` (a list such as `projects` or `personal`). The skill reads them with `recent-sessions`. Only the optional `session-stub` hook creates them.
+Session summary files in `_meta/sessions/` use `date` and `spheres` (a list such as `projects` or `personal`). The skill reads them with `recent-sessions`. The skill doesn't create them; you or your tools do.
 
 ## Identity
 

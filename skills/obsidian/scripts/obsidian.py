@@ -60,12 +60,6 @@ Usage:
   obsidian auth status | clear
   obsidian auth trust [--reset]              Show or reset the pinned TLS certificate
 
-  obsidian hooks status                      [--json] [--project-dir DIR]
-  obsidian hooks install <name...|--all>     [--agent claude|universal|all] [--scope global|project]
-                                             [--project-dir DIR] [--dry-run] [--force]
-  obsidian hooks uninstall <name...|--all>   [--agent ...] [--scope global|project|all]
-                                             [--project-dir DIR] [--dry-run]
-
 Configuration:
   The API key and settings live in the config folder, outside the skill folder
   (~/.config/obsidian-skill/ by default; override with OBSIDIAN_CONFIG_DIR).
@@ -98,7 +92,7 @@ from .client import (
 )
 from .settings import SettingsError, load_settings
 from .utils import add_content_args
-from . import brain, files, folders, health, hook_runner, hooks, index_manager, links, search, sections, session
+from . import brain, files, folders, health, index_manager, links, search, sections, session
 
 
 # ---------------------------------------------------------------------------
@@ -327,31 +321,6 @@ def _build_parser() -> ArgumentParser:
 
     sub.add_parser("setup", help="Check credentials, TLS pin, and Obsidian connectivity")
 
-    # --- Hooks ---
-    h = sub.add_parser("hooks", help="Show, install, or remove the optional agent hooks")
-    hsub = h.add_subparsers(dest="hooks_action", required=True, parser_class=_QuietParser)
-    s = hsub.add_parser("status", help="Show which hooks are installed, globally and for this project")
-    s.add_argument("--json", action="store_true")
-    s.add_argument("--project-dir")
-    for action in ("install", "uninstall"):
-        s = hsub.add_parser(action, help=f"{action.capitalize()} hooks")
-        s.add_argument("names", nargs="*", help="Hook names (see `hooks status`)")
-        s.add_argument("--all", action="store_true")
-        s.add_argument("--agent", choices=["claude", "universal", "all"], default="all")
-        s.add_argument("--scope", choices=["global", "project"] + (["all"] if action == "uninstall" else []),
-                       default="global" if action == "install" else "all")
-        s.add_argument("--project-dir")
-        s.add_argument("--dry-run", action="store_true")
-        if action == "install":
-            s.add_argument("--force", action="store_true", help="Overwrite a hook edited by hand")
-
-    # Run by the agents themselves; not for people.
-    r = sub.add_parser("hook", help=argparse.SUPPRESS)
-    rsub = r.add_subparsers(dest="hook_action", required=True, parser_class=_QuietParser)
-    s = rsub.add_parser("run")
-    s.add_argument("hook_id")
-    s.add_argument("--agent", choices=["claude", "universal"], required=True)
-
     # --- Credentials ---
     a = sub.add_parser("auth", help="Manage the API key and pinned certificate")
     asub = a.add_subparsers(dest="auth_action", required=True, parser_class=_QuietParser)
@@ -361,9 +330,6 @@ def _build_parser() -> ArgumentParser:
     asub.add_parser("clear", help="Remove stored credentials")
     s = asub.add_parser("trust", help="Show or reset the pinned TLS certificate")
     s.add_argument("--reset", action="store_true")
-
-    # `hook` is run by the agents, so keep it out of the {...} list in --help.
-    sub.metavar = "{" + ",".join(c for c in sub.choices if c != "hook") + "}"
     return p
 
 
@@ -371,7 +337,7 @@ def _build_parser() -> ArgumentParser:
 # DISPATCH
 # ---------------------------------------------------------------------------
 
-# main() handles setup, auth, hooks and hook itself, before it looks here.
+# main() handles setup and auth itself, before it looks here.
 DISPATCH: dict[str, object] = {
     # search
     "search":          search.cmd_search,
@@ -518,11 +484,6 @@ def _main() -> None:
         parser.print_help()
         raise SystemExit(0)
 
-    if args.command == "hook":
-        # Run by the agents: must never fail, so it reads stdin and loads settings inside its own guard.
-        hook_runner.run(args.hook_id, args.agent, api_url=args.api_url)
-        return
-
     cfg = load_settings()
 
     try:
@@ -534,9 +495,6 @@ def _main() -> None:
                 if _closed_pipe(e):
                     raise  # `auth status | head`: main() ends the run quietly, it isn't a config folder problem
                 _err(f"Can't use the config folder {config_dir()}: {e}")
-            return
-        if args.command == "hooks":
-            hooks.cmd_hooks(args, cfg)
             return
         if args.command == "setup":
             _call(health.cmd_setup, None, args, cfg)

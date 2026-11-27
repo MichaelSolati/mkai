@@ -353,7 +353,7 @@ def _():
 @test("docs: every command in the README and SKILL tables is a real subcommand, and none is missing")
 def _():
     with harness_full() as (run, _seed):
-        commands = set(re.search(r"\{([a-z,-]+)\}", run("--help").stdout).group(1).split(",")) - {"hook"}  # hook is run by agents
+        commands = set(re.search(r"\{([a-z,-]+)\}", run("--help").stdout).group(1).split(","))
         for doc in ("README.md", "SKILL.md"):
             text = (SKILL_DIR / doc).read_text()
             section = re.search(r"^## Commands\n(.*?)(?=^## )", text, re.M | re.S).group(1)
