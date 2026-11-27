@@ -1,0 +1,83 @@
+name: test
+
+on:
+  pull_request:
+    paths: ["skills/**", ".github/**"]
+  push:
+    branches: [main]
+    paths: ["skills/**", ".github/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - id: matrix
+        run: python .github/scripts/discover.py
+
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Test the CI scripts
+        run: python .github/scripts/test_ci_scripts.py
+      - name: Check every skill
+        run: python .github/scripts/check_skills.py
+
+  test:
+    needs: discover
+    name: ${{ matrix.skill }} / ${{ matrix.os }} / py${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.discover.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Run the ${{ matrix.skill }} tests
+        shell: bash
+        env:
+          PYTHON: python
+          PYTHONUNBUFFERED: "1"  # a hung suite shows its last test, not an empty log
+          SKILL: ${{ matrix.skill }}
+        run: bash "skills/$SKILL/tests/run.sh"
+
+  # The one check to require in branch protection: matrix job names change as skills are added.
+  ci-ok:
+    if: always()
+    needs: [check, test]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail unless everything passed
+        env:
+          RESULTS: ${{ needs.check.result }} ${{ needs.test.result }}
+        run: |
+          echo "check / test: $RESULTS"
+          [ "$RESULTS" = "success success" ]
