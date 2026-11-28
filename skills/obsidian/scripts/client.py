@@ -411,10 +411,9 @@ class ObsidianClient:
 
         Whether Obsidian also updates links itself isn't relied on: `links.rewrite_links` does it.
         """
-        # http.client sends header values as Latin-1 and refuses control characters. A name that fits
-        # is sent as it always was; any other (Japanese, Cyrillic, a newline) is percent-encoded.
-        if not all(" " <= c <= "~" or "\xa0" <= c <= "\xff" for c in destination):
-            destination = urllib.parse.quote(destination, safe="/")
+        # The plugin percent-decodes Destination, and http.client sends header values as Latin-1 and
+        # refuses control characters, so encode every name: a folder called `Q%41` must not become `QA`.
+        destination = urllib.parse.quote(destination, safe="/")
         self.request("MOVE", f"/vault/{path}", headers={"Destination": destination})
 
     def delete_file(self, path: str) -> None:

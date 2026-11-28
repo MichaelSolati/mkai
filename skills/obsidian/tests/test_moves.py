@@ -398,10 +398,11 @@ def _():
         assert_not_in("src", run("list", "日本語").stdout)
 
 
-@test("move_file: the Destination header is ASCII for any name, and unchanged for ASCII and Latin-1 names")
+@test("move_file: the Destination header is always percent-encoded ASCII that decodes back to the name")
 def _():
     import http.server
     import threading
+    import urllib.parse
     from scripts.client import ObsidianClient
     seen: list[bytes] = []
 
@@ -417,19 +418,30 @@ def _():
 
     srv = http.server.HTTPServer(("127.0.0.1", 0), H)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
+    names = ("plain/a.md", "plain/a b.md", "café/x.md", "日本語/a.md", "Привет/100%.md", "Q%41/b.md",
+             "d/\u00e9\u65e5.md", "n/b\nc.md", "a+b/c.md")
     try:
         c = ObsidianClient(f"http://127.0.0.1:{srv.server_address[1]}", "k")
-        for dest in ("plain/a b.md", "café/x.md", "日本語/a.md", "Привет/100%.md", "d/\u00e9\u65e5.md", "n/b\nc.md"):
+        for dest in names:
             c.move_file("old.md", dest)
     finally:
         srv.shutdown()
-    assert_eq(seen[0], b"plain/a b.md")
-    assert_eq(seen[1], "café/x.md".encode("latin-1"))
-    for raw in seen[2:]:
+    for dest, raw in zip(names, seen):
         raw.decode("ascii")
-    assert_eq(seen[2], b"%E6%97%A5%E6%9C%AC%E8%AA%9E/a.md")
-    assert_eq(seen[3], "%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82/100%25.md".encode())
-    assert_eq(seen[5], b"n/b%0Ac.md")  # a control character would otherwise stop http.client with a ValueError
+        assert_eq(urllib.parse.unquote(raw.decode("ascii")), dest, "the header must decode back to the name")
+    assert_eq(seen[0], b"plain/a.md")
+    assert_eq(seen[3], b"%E6%97%A5%E6%9C%AC%E8%AA%9E/a.md")
+    assert_eq(seen[5], b"Q%2541/b.md")  # a literal '%41' must not turn into 'A' when the plugin decodes it
+    assert_eq(seen[7], b"n/b%0Ac.md")  # a control character would otherwise stop http.client with a ValueError
+
+
+@test("rename in a folder whose name contains percent-hex stays in that folder")
+def _():
+    with harness_full() as (run, seed):
+        seed({"Q%41/a.md": "# a\n"})
+        run("rename", "Q%41/a.md", "--to", "b.md")
+        assert_eq(run("read", "Q%41/b.md").returncode, 0)
+        assert_eq(run("read", "QA/b.md", expect_ok=False).returncode != 0, True)
 
 
 if __name__ == "__main__":
