@@ -47,7 +47,7 @@ The skill looks for the API key in this order:
 
 | Source | Details |
 |--------|---------|
-| `.env` in the config folder | Holds `OBSIDIAN_API_KEY=...`. The file must be mode `0600`. Windows has no file modes, so the skill doesn't check or set them there; keep the config folder under `%APPDATA%`, which only your account can read by default. Other lines are left alone. |
+| `.env` in the config folder | Holds `OBSIDIAN_API_KEY=...`. The file must not be readable by other users (use mode `0600`). Windows has no file modes, so the skill doesn't check or set them there; keep the config folder under `%APPDATA%`, which only your account can read by default. Other lines are left alone. |
 | OS keychain | Used if you ran `auth set --keychain`. |
 | `OBSIDIAN_API_KEY` environment variable | Used last. |
 
@@ -71,7 +71,7 @@ wrong place does not show up in the error.
 | Folders | `folder-create` `folder-delete` `folder-rename` `folder-move` |
 | Links | `backlinks` `add-link` `refresh-links` |
 | Brain | `brain` `whoami` |
-| Session | `active` `periodic` `commands` `open` |
+| Context | `active` `periodic` `commands` `open` |
 | Vault | `vault-status` `link-health` `index-update` `setup` |
 | Credentials | `auth set` `auth status` `auth clear` `auth trust` |
 
@@ -82,11 +82,12 @@ files in `references/`.
 
 | Code | Meaning |
 |------|---------|
-| 1 | Any other error, such as a bad path, a refused write, or a bad setting. An error that comes from Obsidian, such as HTTP 404 or 500, prints JSON on stderr: `{"error": "..."}`. Refused input (a collision, a bad path, an empty name, an ambiguous heading) prints a plain message. `setup` prints its `[OK]`/`[!!]` report as plain text. A command that can't write a link (`add-link`) or a `related:` field (`relate`, `refresh-links`, which print `Failed to update related: ...`) exits 1 with a plain message. `folder-move`, `folder-rename`, and `folder-delete` exit 1 when some files didn't move or delete, or when a note's links couldn't be updated after a folder move: they finish the rest, list every failure on stderr, and you run the same command again to finish the files that did not move or delete. A note whose links could not be updated needs a hand edit (stderr says so), not a rerun. A 3xx answer from Obsidian (the skill never follows redirects and ignores proxy environment variables, so the key stays on that host), a `config.json` that is not valid JSON or not UTF-8 text (the skill will not overwrite it), and a config folder the skill cannot write to also exit 1 and print JSON `{"error": "..."}` on stderr. These best-effort failures still exit 0: a failed index add, a failed vault-index rebuild, a failed index retitle, and, for a single-note `move` or `rename`, a linking note that can't be read or updated (a warning only). `backlinks` and `delete --dry-run` print `[warn] could not read <note>, so its links were not checked` and exit 0. Any command that scans the vault for links (`backlinks`, `delete --dry-run`, `link-health`, and the link fix after a `move`, `rename`, or folder command) skips a folder Obsidian can't list and prints `[obsidian] could not list <folder>: <message>, so what is under it was not checked.` on stderr; the exit code does not change. |
+| 1 | Any other error, such as a bad path, a refused write, or a bad setting. An error from Obsidian, such as HTTP 404 or 500, prints JSON `{"error": "..."}` on stderr. Refused input (a collision, a bad path, an empty name, an ambiguous heading) prints a plain message. `folder-move`, `folder-rename`, and `folder-delete` exit 1 when only part of the work happened: they finish what they can and list each failure on stderr. Read it, fix the cause, and run the same command again. `references/command-notes.md` has the full list. |
 | 2 | The command line is wrong: a missing or unknown argument, a refused `--key` flag, or a `--top` value below 1 or not a number. |
 | 3 | Obsidian isn't reachable, or it didn't answer in time. |
 | 4 | The API key is missing or invalid, or its file is too permissive. (`setup` exits 1 when the key is missing, after it prints its report.) |
 | 5 | The TLS certificate doesn't match the pinned fingerprint. |
+| 130 | You stopped the command with Ctrl-C. |
 
 ## Settings
 
@@ -111,11 +112,13 @@ text. Any other scheme is an error too.
 
 ## Tests
 
+From the repository root:
+
 ```bash
-bash tests/run.sh
+bash skills/obsidian/tests/run.sh
 ```
 
-The tests use a mock Local REST API server. The TLS tests need the `openssl` command to
+Set the `PYTHON` environment variable to choose the interpreter. The tests use a mock Local REST API server. The TLS tests need the `openssl` command to
 create a throwaway certificate.
 
 ## Requirements

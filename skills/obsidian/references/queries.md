@@ -38,6 +38,7 @@ The fallback never fails silently. Each of these prints a warning:
 - `WHERE field = "x"` on a field other than `tags` is replaced by a tag match on `x`. This is not the same query.
 - A `WHERE` with `OR`, or a condition it can't parse, is dropped, and the results are NOT limited by it.
 - `SORT`, `GROUP BY`, `LIMIT`, and `FLATTEN` are ignored.
+- A `FROM "folder"` or `WHERE file.name = "x"` value that contains a glob character (`*`, `?`, `[`, `]`, `{`, or `}`) is matched as a pattern, not as literal text.
 
 ## JsonLogic
 

@@ -121,6 +121,18 @@ class CheckSkills(unittest.TestCase):
         make_skill(self.root, "refs", GOOD.format(name="refs", description="x") + "See `references/missing.md`.\n")
         self.assertTrue(any("references/missing.md" in p for p in self.problems()))
 
+    def test_a_reference_that_nothing_links_to_is_reported(self) -> None:
+        skill = make_skill(self.root, "refs", GOOD.format(name="refs", description="x") + "See `references/a.md`.\n")
+        (skill / "references").mkdir()
+        (skill / "references" / "a.md").write_text("Next: `b.md`.\n", encoding="utf-8")
+        (skill / "references" / "b.md").write_text("End.\n", encoding="utf-8")
+        self.assertEqual(self.problems(), [])
+        (skill / "references" / "orphan.md").write_text("Nobody links here.\n", encoding="utf-8")
+        found = self.problems()
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("references/orphan.md", found[0])
+        self.assertIn("not reachable from SKILL.md", found[0])
+
     def test_a_folder_without_skill_md_is_reported(self) -> None:
         (self.root / "skills" / "empty-dir").mkdir(parents=True)
         self.assertTrue(any("SKILL.md is missing" in p for p in self.problems()))

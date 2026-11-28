@@ -16,6 +16,8 @@ Each skill is a folder under `skills/`:
 - `tests/run.sh` is optional. If it exists, CI runs it and a non-zero exit fails the build. It reads the Python to use from the `PYTHON` environment variable.
 - `tests/ci.json` is optional. It overrides the default test matrix, for example `{"os": ["ubuntu-latest"], "python": ["3.13"]}`. Without it, CI runs Ubuntu, macOS, and Windows on Python 3.10 and 3.14.
 
+Every file in a skill's `references/` folder must be reachable from `SKILL.md`, directly or through another reference file.
+
 Relative links in a skill's Markdown files must resolve. Links inside code spans and code blocks are ignored.
 
 ## Testing

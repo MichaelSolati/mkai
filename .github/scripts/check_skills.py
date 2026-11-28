@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 MAX_DESCRIPTION = 1024  # the skills CLI's limit
 LINK_RE = re.compile(r"(?<!\!)\[[^\]\n]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 REFERENCE_RE = re.compile(r"`(references/[\w./-]+\.md)`")
+MD_NAME_RE = re.compile(r"[\w-]+\.md")
 FENCE_RE = re.compile(r"^\s*(```|~~~)")
 INLINE_CODE_RE = re.compile(r"(`+)[^`].*?\1")  # a link shown as an example, not followed
 
@@ -85,7 +86,21 @@ def check_skill(skill_dir: Path) -> list[str]:
     for name in sorted(set(REFERENCE_RE.findall(skill_md.read_text(encoding="utf-8")))):
         if not (skill_dir / name).is_file():
             problems.append(f"{skill_md}: names {name} but the file does not exist")
+    problems += _orphans(skill_dir, skill_md)
     return problems
+
+
+def _orphans(skill_dir: Path, skill_md: Path) -> list[str]:
+    """Reference files that SKILL.md doesn't reach, directly or through another reference."""
+    refs = skill_dir / "references"
+    names = {f.name for f in refs.glob("*.md")} if refs.is_dir() else set()
+    reached: set[str] = set()
+    queue = [skill_md]
+    while queue:
+        for name in names & set(MD_NAME_RE.findall(queue.pop().read_text(encoding="utf-8"))) - reached:
+            reached.add(name)
+            queue.append(refs / name)
+    return [f"{skill_dir.name}/references/{name}: not reachable from SKILL.md" for name in sorted(names - reached)]
 
 
 def check_all(root: Path = ROOT) -> list[str]:

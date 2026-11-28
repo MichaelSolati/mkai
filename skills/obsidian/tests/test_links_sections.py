@@ -342,6 +342,26 @@ def _():
                     assert_eq(out.endswith(eol), True, label)
 
 
+@test("inject and section-move on a note with no final newline keep every line ending in the note's style")
+def _():
+    ops = {
+        "inject after last": lambda c: sections.cmd_inject(c, ns(heading="B", position="after", content="NEW", file=None)),
+        "inject before": lambda c: sections.cmd_inject(c, ns(heading="B", position="before", content="NEW", file=None)),
+        "move last up": lambda c: sections.cmd_section_move(c, ns(heading="B", after="A")),
+        "move first down": lambda c: sections.cmd_section_move(c, ns(heading="A", after="B")),
+    }
+    for eol in ("\n", "\r\n"):
+        for final in (True, False):
+            seed = f"# T{eol}{eol}## A{eol}{eol}text{eol}{eol}## B{eol}{eol}b" + (eol if final else "")
+            for name, op in ops.items():
+                client = StubClient({"n.md": seed})
+                op(client)
+                out = client.vault["n.md"]
+                label = f"{name} eol={eol!r} final={final}: {out!r}"
+                assert_eq(out.replace("\r\n", "").count("\n"), 0 if eol == "\r\n" else out.count("\n"), label)
+                assert_eq(out.endswith(eol), final, label)
+
+
 @test("section-delete of the last section in a CRLF note with no final newline ends on CRLF")
 def _():
     client = StubClient({"n.md": "# A\r\n\r\ntext\r\n\r\n## B\r\n\r\nb"})

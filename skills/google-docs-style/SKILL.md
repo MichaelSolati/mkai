@@ -106,6 +106,11 @@ This style applies to ordinary conversational replies, not just documents:
 | Numbers, dates, abbreviations | `references/numbers-and-dates.md` |
 | UI element naming and terminology | `references/ui-elements.md` |
 | Word choice, jargon, excessive claims | `references/word-choice.md` |
+| Punctuation: colons, commas, dashes, quotation marks | `references/punctuation.md` |
+| Code samples, command syntax, placeholders | `references/code-and-samples.md` |
+| Cross-references and link text | `references/cross-references.md` |
+| Images, tables, and examples | `references/images-tables-examples.md` |
+| Philosophy, audience, accessibility, prescriptive and timeless docs, third-party content | `references/philosophy-and-meta.md` |
 
 Each reference file links to the canonical `developers.google.com/style/...` page for
 full detail — read those directly for anything not covered here.

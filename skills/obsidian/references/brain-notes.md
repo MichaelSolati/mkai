@@ -45,9 +45,9 @@ For longer text, use `--file PATH` instead of `--content`. The file must be UTF-
 ```bash
 # Engineering decision
 obsidian.py brain decision --scope my-repo \
-  --title "Per-session files for concurrent-session safety" \
-  --tags sessions,concurrency \
-  --content "Use per-session files instead of a shared hot.md to avoid race conditions."
+  --title "Retry failed API calls with backoff" \
+  --tags reliability,api \
+  --content "Retrying with exponential backoff cleared the transient 503s from the upload service."
 
 # Feature-branch note
 obsidian.py brain pattern --scope my-repo/add-auth \
@@ -97,7 +97,7 @@ The links it writes use the full path (`[[projects/my-repo/patterns/2026-07-01-r
 - Repo notes: `projects/<repo>/<type>s/index.md`
 - Branch notes: `projects/<repo>/branches/<branch>/index.md`
 
-Each entry looks like `- [[path/to/note|Title]]`. If the index doesn't exist yet, `brain` creates it with a heading. Earlier versions kept these lists in `<type>s.md` and `notes.md` files beside the folders. The skill no longer updates those. To move them over, see `legacy-index-migration.md`.
+Each entry looks like `- [[path/to/note|Title]]`. If the index doesn't exist yet, `brain` creates it with a heading.
 
 ## When to capture a brain note
 

@@ -292,7 +292,7 @@ def _build_parser() -> ArgumentParser:
     s.add_argument("--tags")
     add_content_args(s)
 
-    # --- Session ---
+    # --- Context ---
     sub.add_parser("active", help="Read the currently focused note in Obsidian")
     sub.add_parser("whoami", help="Print the identity note's frontmatter")
 
@@ -371,7 +371,7 @@ DISPATCH: dict[str, Callable[..., None]] = {
     "refresh-links":   links.cmd_refresh_links,
     # brain
     "brain":           brain.cmd_brain,
-    # session
+    # context
     "active":          session.cmd_active,
     "periodic":        session.cmd_periodic,
     "commands":        session.cmd_commands,

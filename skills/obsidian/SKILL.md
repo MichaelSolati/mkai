@@ -1,6 +1,6 @@
 ---
 name: obsidian
-description: "Read, search, and write the user's Obsidian vault (their notes, second brain, or knowledge base) through the Local REST API plugin. Use whenever the user mentions their vault, Obsidian notes, daily or weekly notes, wikilinks, backlinks, or orphan and broken links, or asks you to remember, save, recall, or look up a decision, pattern, mistake, or learning, even if they don't say 'Obsidian'. Also use it to load their identity and recent session context when you start work on a project. Don't use it for ordinary files in a repo, markdown that isn't part of the vault, or general note-taking questions."
+description: "Read, search, and write the user's Obsidian vault (their notes, second brain, or knowledge base) through the Local REST API plugin. Use whenever the user mentions their vault, Obsidian notes, daily or weekly notes, wikilinks, backlinks, or orphan and broken links, or asks you to remember, save, recall, or look up a decision, pattern, mistake, or learning, even if they don't say 'Obsidian'. Also use it to load their identity and related notes when you start work on a project. Don't use it for ordinary files in a repo, markdown that isn't part of the vault, or general note-taking questions."
 allowed-tools:
   - Bash
   - Read
@@ -46,6 +46,7 @@ Never ask the user to paste the key into the conversation, and never put it in a
 | 3 | Obsidian isn't reachable, or it didn't answer in time. | Ask the user to open Obsidian and enable the Local REST API plugin. If it's already open, wait a moment and try again. |
 | 4 | The key is missing or invalid, or its file is too permissive. `setup` exits 1 when the key is missing, after it prints its report. | Follow the `fix` list in the JSON error. |
 | 5 | The TLS certificate changed. | Ask the user to confirm the change, then run `auth trust --reset`. |
+| 130 | The command was stopped with Ctrl-C. | Run it again if you still need the result. |
 
 The script looks for the key in the `.env` file in the config folder, then in the OS keychain, then in the `OBSIDIAN_API_KEY` environment variable. `auth status` shows which source it used and only the last 4 characters of the key.
 
@@ -82,11 +83,11 @@ obsidian.py link-health --top 20
 | Folders | `folder-create`, `folder-delete`, `folder-rename`, `folder-move` |
 | Links | `backlinks`, `add-link`, `refresh-links` |
 | Brain | `brain`, `whoami` |
-| Session | `active`, `periodic`, `commands`, `open` |
+| Context | `active`, `periodic`, `commands`, `open` |
 | Vault | `vault-status`, `link-health`, `index-update`, `setup` |
 | Credentials | `auth set`, `auth status`, `auth clear`, `auth trust` |
 
-Run `--help` for the full usage block, or add it to any command to see its flags.
+Run `--help` for the full usage block, or add it to any command to see its flags. Some flags are required, and a missing one exits 2: `--to` for `rename`, `move`, `folder-rename`, `folder-move`, and `add-link`; `--scope` for `brain`; `--target-type` and `--target` for `patch`; `--position` and `--heading` for `inject`.
 
 ## Paths
 
@@ -106,14 +107,14 @@ New content doesn't overwrite existing notes by accident. If your new name slugi
 - **`read` and `meta`:** Use `read` to fetch a note's body. Use `meta` to inspect or update frontmatter without touching the body.
 - **`init`:** Create a new note with standard frontmatter instead of a bare `write`. See `references/frontmatter.md`.
 - **`write` and `append`:** Create the note if it's missing. `write` replaces an existing note at the exact path you give, and `append` adds to it.
-- **`patch`, `meta`, `inject`, and `section-*`:** Change part of a note that already exists. They fail on a missing note and never create one. `patch` and `inject` edit one heading section instead of rewriting the file, and keep the note's line endings.
+- **`patch`, `meta`, `inject`, and `section-*`:** Change part of a note that already exists. They fail on a missing note and never create one. `patch` and `inject` edit part of a note instead of rewriting the file.
 - **Headings:** Pass the heading's text without the leading `#`s (`Goals`), or its path (`Project::Goals`) when two headings share the text. The command lists the full paths if it can't tell.
 - **`delete` and `move`:** Run `delete --dry-run` first to list the notes that link to the target. Moves keep links working.
 - **`relate` and `refresh-links`:** Keep a note's `related:` wikilinks current from search results. `--dry-run` previews.
 - **`backlinks`:** List the notes that link to a note.
 - **`vault-status` and `link-health`:** Check the vault after bulk changes. `link-health` reports orphans and broken links.
-- **`periodic`:** Read today's daily note, or the weekly or monthly note, for current context.
-- **`whoami`:** Read the identity note's frontmatter (`identity/me.md` by default) to learn who the user is.
+- **`periodic`:** Read today's daily note, or the weekly, monthly, quarterly, or yearly note, for current context. If there is no such note (or Periodic Notes isn't set up), it exits 1 with "Periodic note not found". That's normal, so carry on without it.
+- **`whoami`:** Read the identity note's frontmatter (`identity/me.md` by default) to learn who the user is. With no identity note it prints a hint and exits 0. That's normal on a first run, so offer to create the note with `init`.
 
 The exact rules for headings, links, moves, and partial failures are in `references/command-notes.md`. Read it when a command behaves in a way this page doesn't explain.
 

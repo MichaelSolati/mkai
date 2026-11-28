@@ -14,7 +14,8 @@ npx skills add MichaelSolati/mkai --skill google-docs-style
 
 The skill summarizes the guide's rules so the agent can apply them quickly. It covers
 voice and tone, grammar, structure, formatting, numbers and dates, UI element names,
-and word choice. The agent reads the detailed pages in `references/` only when it needs
+word choice, punctuation, code samples, cross-references, images and tables, and the
+guide's philosophy. The agent reads the detailed pages in `references/` only when it needs
 an edge case.
 
 Use it for:

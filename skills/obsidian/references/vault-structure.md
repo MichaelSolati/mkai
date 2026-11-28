@@ -10,7 +10,7 @@ Existing names are never changed. New names follow the slug convention: lowercas
 
 ## Core spheres
 
-The vault has top-level folders, called spheres, for different areas of your life and work.
+The vault has top-level folders, called spheres, for different areas of your life and work. These are conventions, not requirements: the skill works in any vault layout.
 
 ### `projects/`: engineering and code
 
@@ -70,6 +70,7 @@ global/
 ```
 _meta/
   index.md            <- Map of the vault (rebuilt by `index-update`)
+  skill-ignore.md     <- Patterns that keep paths out of the indexes and the map
 ```
 
 ---
@@ -176,7 +177,7 @@ Matching is on the whole path or name and ignores case, so `[[Notes/A]]` is foun
 
 Some commands keep index files current for you:
 
-- `write`, `append`, `init`, `brain`, `move`, and `delete` add or remove a wikilink entry in the `index.md` of the folder the note lives in. If that file doesn't exist, the command creates it with a heading, in one append request, so two commands that both find no index keep both entries. `rename` updates the entry. Root-level notes, `index.md` files, and paths that match `_meta/skill-ignore.md` are skipped. The first time a command needs the ignore list, it copies `skill-ignore-template.md` to `_meta/skill-ignore.md` in the vault.
+- `write`, `append`, `init`, `brain`, `move`, and `delete` add or remove a wikilink entry in the `index.md` of the folder the note lives in. If that file doesn't exist, the command creates it with a heading, in one append request, so two commands that both find no index keep both entries. `rename` updates the entry. Root-level notes, `index.md` files, and paths that match `_meta/skill-ignore.md` are skipped. The first time a command needs the ignore list, it copies [`skill-ignore-template.md`](skill-ignore-template.md) to `_meta/skill-ignore.md` in the vault.
 - `write`, `append`, `init`, `folder-create`, `delete`, `rename`, `move`, `folder-rename`, `folder-move`, `folder-delete`, and `brain` rebuild `_meta/index.md`. `index-update` does the same on demand, and `index-update --dry-run` prints the result without writing anything, including the ignore file.
 - If you delete `_meta/index.md` or `_meta/skill-ignore.md`, the next command that writes recreates it.
 
@@ -197,7 +198,7 @@ Deleting or moving the last note out of a folder leaves the folder and its index
 - Without a flag, `delete` and `move` print a hint when a folder is left with only its index.
 - With `--prune`, they remove that folder, and then each parent in turn, as long as what's left is an index the skill made: a heading and no entries. An `index.md` with your own writing in it stops the removal, and the command says why.
 - If that check fails because Obsidian is offline, the key is rejected or the TLS pin fails, the command exits 3, 4 or 5. Obsidian has already moved or deleted the note by then. Any other listing error is ignored, and the command exits 0.
-- `folder-rename`, `folder-move`, and `folder-delete` remove the folder they emptied, as long as every file moved or was deleted, because the whole folder was the target. If a file fails, the command still moves or deletes the rest, fixes links for what moved, lists each failure, and exits 1; run it again to finish the files that didn't move or delete (a partial move prints `Moved N of M file(s)`). Index entries for moved files are added after all moves, and a folder whose own `index.md` didn't move yet gets none until a later run moves it. A note whose links couldn't be updated is listed and also exits 1; edit those links by hand. An error that stops `folder-rename` or `folder-move` (Obsidian offline, a bad key) reports how many files moved and which didn't, fixes links for the ones that did, and exits 3, 4 or 5 as usual; run it again once the cause is fixed. `folder-delete` prints no progress for such an error: it exits 3, 4 or 5 and you list the folder to see what is left. `folder-rename` also changes the folder's `index.md` heading from the old name's title to the new one, but only when the heading is exactly the one the skill wrote for the old name (or the `3D Printing` form older versions wrote); a heading you edited stays. `folder-move` keeps the folder's name, so its heading stays. They handle every file in the folder, including images and other attachments, not only notes.
+- `folder-rename`, `folder-move`, and `folder-delete` remove the folder they emptied, as long as every file moved or was deleted, because the whole folder was the target. If a file fails, the command still moves or deletes the rest, fixes links for what moved, lists each failure, and exits 1; run it again to finish the files that didn't move or delete (a partial move prints `Moved N of M file(s)`). Index entries for moved files are added after all moves, and a folder whose own `index.md` didn't move yet gets none until a later run moves it. A note whose links couldn't be updated is listed and also exits 1; edit those links by hand. An error that stops `folder-rename` or `folder-move` (Obsidian offline, a bad key) reports how many files moved and which didn't, fixes links for the ones that did, and exits 3, 4 or 5 as usual; run it again once the cause is fixed. `folder-delete` prints no progress for such an error: it exits 3, 4 or 5 and you list the folder to see what is left. `folder-rename` also changes the folder's `index.md` heading from the old name's title to the new one, but only when the heading is exactly the one the skill wrote for the old name (or the `3D Printing` form that Python's `str.title()` gives); a heading you edited stays. `folder-move` keeps the folder's name, so its heading stays. They handle every file in the folder, including images and other attachments, not only notes.
 
 ### Ignoring paths
 
@@ -213,15 +214,9 @@ To keep paths out of the indexes and the vault map, list patterns in `_meta/skil
 | `*.tmp` | A file or folder whose name fits the glob, at any depth. |
 | `scratch.md` | A file with that name, in any folder. |
 
-A pattern with a `/` before its end, or a leading `/`, is anchored: it matches the path from the vault root. A pattern without one matches a single name at any depth. A trailing `/` limits the pattern to folders, so `secret/` doesn't match a file named `secret`. `*` and `?` are globs and are case-sensitive; in an anchored pattern `*` also crosses `/`, but in an unanchored pattern it doesn't, so `a*b` no longer matches `a/x/b`. Anything inside a matching folder is ignored too.
-
-Change to note: `drafts/` used to match only the top-level folder. It now matches a `drafts` folder at any depth, so if you relied on the top-level form, nested `drafts` folders now stay out of the index auto-add as well. Write `/drafts/` to keep the top-level-only match.
+A pattern with a `/` before its end, or a leading `/`, is anchored: it matches the path from the vault root. A pattern without one matches a single name at any depth. A trailing `/` limits the pattern to folders, so `secret/` doesn't match a file named `secret`. `*` and `?` are globs and are case-sensitive; in an anchored pattern `*` also crosses `/`, but in an unanchored pattern it doesn't, so `a*b` doesn't match `a/x/b`. Anything inside a matching folder is ignored too.
 
 The skill applies the patterns to index entries and to the vault map, which leaves off every sphere, sub-folder and type folder that matches.
-
-### Older vaults
-
-Earlier versions kept brain indexes beside the folders (`decisions.md`, `notes.md`). The skill no longer reads or updates those files, and the vault map doesn't link them. To move them over, see `legacy-index-migration.md`.
 
 ---
 

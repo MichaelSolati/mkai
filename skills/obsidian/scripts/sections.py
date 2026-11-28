@@ -31,6 +31,8 @@ class _Note:
         self.final = raw.endswith("\n")
         self.lines = (raw[:-1] if self.final else raw).split("\n")
         self.cr = "\r" if "\r\n" in raw else ""
+        if not self.final and self.cr:
+            self.lines[-1] += self.cr  # the last line has no ending to carry the \r; write drops it again
 
     def new(self, text: str) -> str:
         return text + self.cr
@@ -56,7 +58,7 @@ def _write_note(client: ObsidianClient, vault_path: str, note: _Note) -> None:
     if note.final:
         text += "\n"
     elif note.cr and text.endswith("\r"):
-        text = text[:-1]  # a deleted last section leaves a blank CRLF line with no "\n" to follow it
+        text = text[:-1]  # the last line of a note with no final newline has no ending
     client.request(
         "PUT",
         f"/vault/{vault_path}",

@@ -414,7 +414,7 @@ def _():
         for path in no:
             assert not matches_skill_ignore(path, [pattern]), f"{pattern} should not match {path}"
     assert not matches_skill_ignore("a/x/b", ["a*b"]), "unanchored * must not cross /"
-    assert_in("`a*b` no longer matches `a/x/b`", section)
+    assert_in("`a*b` doesn't match `a/x/b`", section)
 
 
 @test("docs: relative links to references/ files resolve")
@@ -436,6 +436,122 @@ def _():
         assert_in("[[3d-printing/2026-07-01-use-jwt|Use Jwt]]", out)
         assert_in("[[3d-printing/api-notes|Api Notes]]", out)
         assert_in("[[3d-printing/3rd-try|3rd Try]]", out)
+
+
+REPO_DIR = SKILL_DIR.parents[1]
+
+
+def doc_files() -> list[Path]:
+    """Every Markdown file a reader of the skill sees, including the repo README."""
+    return [REPO_DIR / "README.md", SKILL_DIR / "README.md", SKILL_DIR / "SKILL.md", *sorted((SKILL_DIR / "references").glob("*.md"))]
+
+
+def code_spans(text: str) -> list[str]:
+    """Inline code spans and fenced blocks, since both show things a reader copies."""
+    fences = re.findall(r"^[ \t]*```.*?\n(.*?)^[ \t]*```", text, re.M | re.S)
+    unfenced = re.sub(r"^[ \t]*```.*?^[ \t]*```", "", text, flags=re.M | re.S)
+    return fences + re.findall(r"`([^`\n]+)`", unfenced)
+
+
+def reference_names(text: str) -> set[str]:
+    """Names of the files in references/ that *text* mentions."""
+    return {n for n in re.findall(r"[\w-]+\.md", text) if (SKILL_DIR / "references" / n).is_file()}
+
+
+@test("docs: every file in references/ is reachable from SKILL.md, directly or through another reference")
+def _():
+    reached: set[str] = set()
+    queue = sorted(reference_names((SKILL_DIR / "SKILL.md").read_text()))
+    while queue:
+        name = queue.pop()
+        if name not in reached:
+            reached.add(name)
+            queue += sorted(reference_names((SKILL_DIR / "references" / name).read_text()))
+    present = {f.name for f in (SKILL_DIR / "references").glob("*.md")}
+    assert_eq(sorted(present - reached), [], "references that no page links to")
+
+
+@test("docs: every repo path in a code span exists")
+def _():
+    for doc in doc_files():
+        for span in code_spans(doc.read_text()):
+            for path in re.findall(r"(?:^|[\s/])((?:scripts|references|tests)/[\w./-]*)", span):
+                path = path.rstrip(".,:;")
+                if doc.parent == REPO_DIR and "/" in path and not path.startswith(("skills/", ".github/")):
+                    continue  # the repo README shows a skill-relative layout, such as tests/run.sh
+                assert (SKILL_DIR / path).exists(), f"{doc.name}: {path} does not exist"
+            for path in re.findall(r"(?:^|[\s])((?:skills|\.github)/[\w./-]*)", span):
+                assert (REPO_DIR / path.rstrip(".,:;")).exists(), f"{doc.name}: {path} does not exist"
+
+
+def parser_flags() -> tuple[set[str], dict[str, set[str]]]:
+    """The global option strings, and the option strings of each subcommand of the real parser."""
+    import argparse
+    sys.path.insert(0, str(SKILL_DIR))
+    from scripts.obsidian import _build_parser
+
+    def options(parser) -> set[str]:
+        return {o for action in parser._actions for o in action.option_strings}
+
+    top = _build_parser()
+    commands: dict[str, set[str]] = {}
+    for action in top._actions:
+        if isinstance(action, argparse._SubParsersAction):
+            for name, sub in action.choices.items():
+                commands[name] = options(sub)
+                for sub_action in sub._actions:  # auth has its own subcommands
+                    if isinstance(sub_action, argparse._SubParsersAction):
+                        for inner in sub_action.choices.values():
+                            commands[name] |= options(inner)
+    return options(top), commands
+
+
+# Flags the docs show that no subcommand accepts: the key flag the CLI refuses on purpose, and the
+# installer's own flag in `npx skills add ... --skill obsidian`.
+EXTERNAL_FLAGS = {"--key", "--skill"}
+
+
+@test("docs: every --flag in a code span belongs to the command that span names, or is a documented outside flag")
+def _():
+    global_flags, commands = parser_flags()
+    assert_in("--dry-run", commands["delete"])
+    assert_not_in("--dry-run", commands["read"])
+    for doc in doc_files():
+        for span in code_spans(doc.read_text()):
+            tokens = span.split()
+            if tokens[:1] and tokens[0].endswith("obsidian.py"):
+                tokens = tokens[1:]
+            known = global_flags | EXTERNAL_FLAGS | set().union(*commands.values())  # no command named: any command's flag
+            where = "any command"
+            for token in tokens:
+                if token in commands:
+                    known, where = global_flags | EXTERNAL_FLAGS | commands[token], f"`{token}`"
+                    break
+                if not token.startswith("-"):
+                    break
+            for flag in re.findall(r"(?<![\w-])--[a-z][\w-]*", span):
+                assert flag in known, f"{doc.name}: {flag} is not a flag of {where} (span: {span!r})"
+
+
+REMOVED_NAMES = (
+    "recent-sessions", "_meta/sessions", "hooks install", "hooks status", "hook run",
+    "FATAL_STATUSES", "simple_search", "legacy-index",
+)
+
+
+@test("docs: names of removed features don't come back")
+def _():
+    for doc in doc_files():
+        text = doc.read_text()
+        for name in REMOVED_NAMES:
+            assert name not in text, f"{doc.name} mentions {name}"
+
+
+@test("docs: the full exit-code-1 rules live only in references/command-notes.md")
+def _():
+    full = "These best-effort failures still exit 0"
+    copies = [d.name for d in doc_files() for _ in range(d.read_text().count(full))]
+    assert_eq(copies, ["command-notes.md"], "every copy of the exit-code-1 paragraph")
 
 
 if __name__ == "__main__":
