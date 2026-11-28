@@ -107,7 +107,7 @@ def _positive_int(text: str) -> int:
     except ValueError:
         raise argparse.ArgumentTypeError(f"invalid int value: {text!r}") from None
     if n < 1:
-        raise argparse.ArgumentTypeError(f"must be 1 or more, got {n}")
+        raise argparse.ArgumentTypeError("must be 1 or more")
     return n
 
 
@@ -122,11 +122,20 @@ def _err(msg: str) -> None:
 
 
 # argparse echoes the offending token. A key typed in the wrong place (`auth set <KEY>`) would land
-# in a terminal log or an agent transcript, so these patterns drop the token and keep the rest.
-_ECHOED = (
-    (re.compile(r"^unrecognized arguments:.*$", re.DOTALL), "unrecognized arguments"),
-    (re.compile(r"invalid choice: .*? \(choose from"), "invalid choice (choose from"),
-    (re.compile(r"(invalid \S+ value|ambiguous option): .*$", re.DOTALL), r"\1"),
+# in a terminal log or an agent transcript. The message is rebuilt from the kind of error, never from
+# what was typed: each pattern here keeps the argument name and a fixed phrase, and a message that
+# matches none of them (another Python version's wording) is replaced by a generic one.
+_ARG = r"(?P<arg>argument [^:]+: )?"
+_QUIET = (
+    (r"unrecognized arguments: .*", "unrecognized arguments"),
+    (r"ambiguous option: .*", "ambiguous option"),
+    (r"unexpected option string: .*", "unexpected option string"),
+    (_ARG + r"ignored explicit argument .*", r"\g<arg>ignored explicit argument"),
+    (_ARG + r"invalid (?P<kind>\S+) value: .*", r"\g<arg>invalid \g<kind> value"),
+    (_ARG + r"invalid choice: .* \(choose from (?P<choices>.*)", r"\g<arg>invalid choice (choose from \g<choices>"),
+    # Messages that hold only names the parser defines.
+    (r"(the following arguments are required: |one of the arguments ).*", None),
+    (_ARG + r"(expected .* arguments?|not allowed with argument .*|must be 1 or more)", None),
 )
 
 
@@ -134,8 +143,13 @@ class _QuietParser(ArgumentParser):
     """An ArgumentParser whose usage errors never repeat what the user typed. Exit code stays 2."""
 
     def error(self, message: str):
-        for pattern, repl in _ECHOED:
-            message = pattern.sub(repl, message)
+        for pattern, repl in _QUIET:
+            m = re.fullmatch(pattern, message, re.DOTALL)
+            if m:
+                message = message if repl is None else m.expand(repl)
+                break
+        else:
+            message = "invalid usage"
         self.print_usage(sys.stderr)
         self.exit(2, f"{self.prog}: error: {message}\n")
 
@@ -222,7 +236,7 @@ def _build_parser() -> ArgumentParser:
     s.add_argument("--title")
     s.add_argument("--status", choices=sorted(VALID_STATUSES), default="draft")
     add_content_args(s)
-    s.add_argument("--force", action="store_true", help="Append to an existing note at the slugified path")
+    s.add_argument("--force", action="store_true", help="Replace an existing note at the slugified path")
 
     s = sub.add_parser("meta", help="Inspect or update note frontmatter")
     s.add_argument("path")

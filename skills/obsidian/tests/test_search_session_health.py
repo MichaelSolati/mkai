@@ -567,19 +567,19 @@ def _():
 @test("periodic: a 404 prints the hint on stderr and exits 1; another status propagates")
 def _():
     c = Sim()
-    err = raises(lambda: session.cmd_periodic(c, ns(period="daily")), SystemExit)
+    err = raises(lambda: session.cmd_periodic(c, ns(period="daily", date=None)), SystemExit)
     assert_eq(err.code, 1)
     out, err = io.StringIO(), io.StringIO()
     try:
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            session.cmd_periodic(c, ns(period="daily"))
+            session.cmd_periodic(c, ns(period="daily", date=None))
     except SystemExit:
         pass
     assert_eq(out.getvalue(), "")
     assert_eq(err.getvalue(), "Periodic note not found. The /periodic/ endpoint may not be available "
               "in your plugin version. Try: obsidian commands --exec <periodic-notes-id>\n")
     c.fail = only(500, "GET /periodic/")
-    assert_eq(raises(lambda: session.cmd_periodic(c, ns(period="daily"))).status, 500)
+    assert_eq(raises(lambda: session.cmd_periodic(c, ns(period="daily", date=None))).status, 500)
 
 
 @test("whoami: the CLI reads identity_path from the settings")

@@ -93,7 +93,7 @@ def cmd_link_health(
         Orphaned notes: 5 (no backlinks)
           notes/old-note.md
     """
-    top: int = getattr(args, "top", None) or 10
+    top: int = args.top
 
     all_notes = list_all_notes(client)
     # Obsidian matches links case-insensitively
@@ -201,7 +201,7 @@ def cmd_setup(
             issues.extend(err.fix)
 
     # 2. URL and TLS pin
-    api_url = get_api_url(cfg, getattr(args, "api_url", None))
+    api_url = get_api_url(cfg, args.api_url)
     try:
         scheme, host, port = validate_url(api_url)
         url_error = None

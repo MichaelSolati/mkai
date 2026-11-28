@@ -258,22 +258,35 @@ def keychain_set(key: str) -> None:
             "No supported OS keychain found.",
             ["Use the .env file instead: `auth set` (without --keychain)."],
         )
-    if backend == "macos":
-        # `security -i` reads commands from stdin, so the key never appears in argv.
-        cmd = (
-            f"add-generic-password -U -s {shlex.quote(SERVICE)} "
-            f"-a {shlex.quote(ACCOUNT)} -w {shlex.quote(key)}\n"
-        )
-        r = _run(["security", "-i"], stdin=cmd)
-    elif backend == "linux":
-        r = _run(
-            ["secret-tool", "store", "--label=Obsidian skill API key",
-             "service", SERVICE, "account", ACCOUNT],
-            stdin=key,
-        )
-    else:
-        _win_write(key)
-        return
+    try:
+        if backend == "macos":
+            # `security -i` reads commands from stdin, so the key never appears in argv.
+            cmd = (
+                f"add-generic-password -U -s {shlex.quote(SERVICE)} "
+                f"-a {shlex.quote(ACCOUNT)} -w {shlex.quote(key)}\n"
+            )
+            r = _run(["security", "-i"], stdin=cmd)
+        elif backend == "linux":
+            r = _run(
+                ["secret-tool", "store", "--label=Obsidian skill API key",
+                 "service", SERVICE, "account", ACCOUNT],
+                stdin=key,
+            )
+        else:
+            _win_write(key)
+            return
+    except subprocess.TimeoutExpired:
+        raise AuthError(
+            "keychain_failed",
+            "The OS keychain did not answer in time.",
+            ["Unlock it or answer its prompt and try again, or use the .env file: `auth set` (without --keychain)."],
+        ) from None
+    except (OSError, subprocess.SubprocessError) as e:
+        raise AuthError(
+            "keychain_failed",
+            f"Can't run the OS keychain tool: {redact(str(e), key)}",
+            ["Use the .env file instead: `auth set` (without --keychain)."],
+        ) from None
     if r.returncode != 0:
         raise AuthError("keychain_failed", "The OS keychain rejected the key.", [redact(r.stderr.strip(), key)[:200]])
 

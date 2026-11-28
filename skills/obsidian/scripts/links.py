@@ -240,7 +240,7 @@ def _read_note(client: ObsidianClient, note: str) -> str | None:
         if e.fatal:
             raise
         return "" if e.status == 404 else None
-    return text if isinstance(text, str) else ""
+    return text
 
 
 def find_link_lines(client: ObsidianClient, paths: list[str]) -> list[tuple[str, int, str]]:

@@ -276,6 +276,42 @@ def _():
         assert_not_in(KEY, r.stdout + r.stderr)
 
 
+def keychain_set_with_tool(script: str):
+    """`auth set --keychain` with a fake secret-tool made from *script*; returns the process and the config folder."""
+    with tempfile.TemporaryDirectory() as d, config_dir() as cfg:
+        tool = Path(d) / "secret-tool"
+        tool.write_text(script)
+        tool.chmod(0o755)
+        env = {**os.environ, "PATH": f"{d}:/usr/bin:/bin", "OBSIDIAN_CONFIG_DIR": str(cfg)}
+        env.pop("OBSIDIAN_API_KEY", None)
+        return subprocess.run([sys.executable, str(SCRIPT), "auth", "set", "--keychain"], capture_output=True,
+                              encoding="utf-8", errors="replace", env=env, input=KEY + "\n", timeout=60)
+
+
+@test("auth set --keychain: a keychain that does not answer in time ends with a one-line error, exit 4")
+def _():
+    if os.name == "nt" or sys.platform == "darwin":
+        return
+    r = keychain_set_with_tool("#!/bin/sh\nsleep 30\n")
+    assert_eq(r.returncode, 4, r.stdout + r.stderr)
+    assert_not_in("Traceback", r.stderr)
+    assert_in("keychain_failed", r.stderr)
+    assert_in("did not answer", r.stderr)
+    assert_not_in(KEY, r.stdout + r.stderr)
+
+
+@test("auth set --keychain: a keychain tool that cannot run is a keychain error, not a config folder error")
+def _():
+    if os.name == "nt" or sys.platform == "darwin":
+        return
+    r = keychain_set_with_tool("#!/nonexistent/interpreter\n")
+    assert_eq(r.returncode, 4, r.stdout + r.stderr)
+    assert_not_in("Traceback", r.stderr)
+    assert_in("keychain_failed", r.stderr)
+    assert_not_in("config folder", r.stderr)
+    assert_not_in(KEY, r.stdout + r.stderr)
+
+
 @test("a hung keychain tool is cut off after 10 s and the env var still wins after it")
 def _():
     if os.name == "nt" or sys.platform == "darwin":
@@ -355,9 +391,25 @@ def _():
         ("auth", "set", secret),
         ("auth", secret),
         (secret,),
-        ("tags", "--top", secret),
+        ("relate", "a.md", "--top", secret),
         ("brain", secret),
         ("auth", "set", "--keychai", secret),
+        # a value glued to a flag that takes none, in the forms argparse reports as "ignored explicit argument"
+        ("auth", "set", f"--keychain={secret}"),
+        ("auth", "set", f"--keychai={secret}"),
+        ("auth", "trust", f"--reset={secret}"),
+        ("delete", "a.md", f"--dry-run={secret}"),
+        ("read", "a.md", f"--map={secret}"),
+        ("meta", "a.md", f"--show={secret}"),
+        ("read", "a.md", f"--he={secret}"),
+        (f"-h={secret}",),
+        ("auth", f"-h={secret}"),
+        ("search", f"--context-length={secret}", "q"),
+        ("init", "a.md", "--type", secret),
+        ("init", "a.md", f"--type=x (choose from {secret}"),
+        (f"--{secret}",),
+        (f"-{secret}",),
+        ("auth", "set", f"-x={secret}"),
     )
     with tempfile.TemporaryDirectory() as d:
         for args in cases:
@@ -365,6 +417,36 @@ def _():
             assert_eq(r.returncode, 2, f"{args}: {r.stderr}")
             assert_not_in(secret, r.stdout + r.stderr, f"{args} echoed the token")
             assert_in("error:", r.stderr)
+
+
+@test("a usage error in wording the parser doesn't know is replaced, not passed through")
+def _():
+    from scripts import obsidian
+    parser = obsidian._QuietParser(prog="p")
+    with mock.patch.object(parser, "exit", side_effect=SystemExit) as ex, mock.patch.object(parser, "print_usage"):
+        for message in ("something new about 'SECRETKEY'", "invalid choice 'SECRETKEY'"):
+            try:
+                parser.error(message)
+            except SystemExit:
+                pass
+            assert_eq(ex.call_args.args, (2, "p: error: invalid usage\n"))
+
+
+@test("a value glued to a flag that takes none is refused, naming the flag but not the value")
+def _():
+    with tempfile.TemporaryDirectory() as d:
+        r = cli(d, "auth", "set", "--keychain=whatever")
+        assert_eq(r.returncode, 2, r.stderr)
+        assert_in("argument --keychain: ignored explicit argument\n", r.stderr)
+
+
+@test("a count below 1 is refused without repeating the number")
+def _():
+    with tempfile.TemporaryDirectory() as d:
+        r = cli(d, "relate", "a.md", "--top", "0")
+        assert_eq(r.returncode, 2, r.stderr)
+        assert_in("must be 1 or more", r.stderr)
+        assert_not_in("got", r.stderr)
 
 
 @test("a quiet usage error keeps the list of valid choices")

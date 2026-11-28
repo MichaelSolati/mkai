@@ -8,6 +8,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import helpers
 from helpers import assert_eq, assert_in, assert_not_in
 
@@ -359,6 +360,76 @@ def _():
         seed({"Docs/a.md": "x", "Docs/index.md": "# Docs\n\n- [[Docs/a|A]]\n"})
         run("folder-rename", "Docs", "--to", "docs")
         assert_in("# Docs\n", run("read", "docs/index.md").stdout)
+
+
+# -- names outside Latin-1 ----------------------------------------------------
+
+
+def text(run, path: str) -> str:
+    """A note's body, without the heading and stat lines `read` prints."""
+    return run("read", path).stdout.split("\n\n", 1)[1].strip()
+
+
+@test("rename and move: a note in a CJK or Cyrillic folder, or moved into one, works")
+def _():
+    with harness_full() as (run, seed):
+        seed({"日本語/a.md": "one", "Привет/b.md": "two", "x.md": "three", "y.md": "four"})
+        run("rename", "日本語/a.md", "--to", "c")
+        assert_eq(text(run, "日本語/c.md"), "one")
+        run("rename", "Привет/b.md", "--to", "d")
+        assert_eq(text(run, "Привет/d.md"), "two")
+        run("move", "x.md", "--to", "日本語")
+        assert_eq(text(run, "日本語/x.md"), "three")
+        run("move", "y.md", "--to", "Привет")
+        assert_eq(text(run, "Привет/y.md"), "four")
+        assert_not_in("x.md", run("list").stdout)
+
+
+@test("folder-rename and folder-move: files end up under a CJK or Cyrillic destination")
+def _():
+    with harness_full() as (run, seed):
+        seed({"src/one.md": "1", "src/sub/two.md": "2", "old/three.md": "3", "日本語/keep.md": "k", "Привет/keep.md": "k"})
+        run("folder-move", "src", "--to", "日本語")
+        assert_eq(text(run, "日本語/src/sub/two.md"), "2")
+        run("folder-move", "old", "--to", "Привет")
+        assert_eq(text(run, "Привет/old/three.md"), "3")
+        run("folder-rename", "日本語/src", "--to", "new")
+        assert_eq(text(run, "日本語/new/one.md"), "1")
+        assert_not_in("src", run("list", "日本語").stdout)
+
+
+@test("move_file: the Destination header is ASCII for any name, and unchanged for ASCII and Latin-1 names")
+def _():
+    import http.server
+    import threading
+    from scripts.client import ObsidianClient
+    seen: list[bytes] = []
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_MOVE(self):
+            seen.append(self.headers.get("Destination").encode("latin-1"))
+            self.send_response(200)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *a):
+            pass
+
+    srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        c = ObsidianClient(f"http://127.0.0.1:{srv.server_address[1]}", "k")
+        for dest in ("plain/a b.md", "café/x.md", "日本語/a.md", "Привет/100%.md", "d/\u00e9\u65e5.md", "n/b\nc.md"):
+            c.move_file("old.md", dest)
+    finally:
+        srv.shutdown()
+    assert_eq(seen[0], b"plain/a b.md")
+    assert_eq(seen[1], "café/x.md".encode("latin-1"))
+    for raw in seen[2:]:
+        raw.decode("ascii")
+    assert_eq(seen[2], b"%E6%97%A5%E6%9C%AC%E8%AA%9E/a.md")
+    assert_eq(seen[3], "%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82/100%25.md".encode())
+    assert_eq(seen[5], b"n/b%0Ac.md")  # a control character would otherwise stop http.client with a ValueError
 
 
 if __name__ == "__main__":

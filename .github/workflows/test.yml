@@ -2,10 +2,8 @@ name: test
 
 on:
   pull_request:
-    paths: ["skills/**", ".github/**"]
   push:
     branches: [main]
-    paths: ["skills/**", ".github/**"]
   workflow_dispatch:
 
 concurrency:

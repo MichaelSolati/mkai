@@ -22,7 +22,7 @@ from .utils import frontmatter_end, append_related_link, print_note, report_fail
 
 
 # ---------------------------------------------------------------------------
-# JsonLogic helpers (lifted from obsidian.py)
+# JsonLogic helpers
 # ---------------------------------------------------------------------------
 
 def _run_jsonlogic(client: ObsidianClient, expr: dict) -> list | dict | str:
@@ -136,8 +136,6 @@ def find_related(
 def _fetch_snippet(client: ObsidianClient, path: str, max_len: int = 80) -> str:
     """Return the first non-frontmatter, non-heading content line of at most max_len chars."""
     raw = client.request_or("GET", f"/vault/{path}", default="", accept="text/markdown")
-    if not isinstance(raw, str):
-        return ""
 
     lines = raw.splitlines()
     for line in lines[frontmatter_end(lines):]:
@@ -159,8 +157,8 @@ def cmd_search(
 ) -> None:
     """Fuzzy full-text search."""
     query = " ".join(args.query)
-    context_length = getattr(args, "context_length", 100)
-    in_folder = getattr(args, "in_folder", None)
+    context_length = args.context_length
+    in_folder = args.in_folder
     qs = urllib.parse.urlencode({"query": query, "contextLength": context_length})
     results = client.request("POST", f"/search/simple/?{qs}")
     if not isinstance(results, list):
@@ -194,7 +192,7 @@ def cmd_context(
 ) -> None:
     """Search + auto-read top results, with 'See also' section on the top hit."""
     query = " ".join(args.query)
-    top_n = getattr(args, "top", 3)
+    top_n = args.top
     print(f'Searching for: "{query}"\n')
 
     qs = urllib.parse.urlencode({"query": query})
@@ -255,9 +253,9 @@ def cmd_relate(
 ) -> None:
     """Find related notes and optionally write them to the 'related' frontmatter field."""
     path = normalize_path(args.path, "note")
-    top_n = getattr(args, "top", 10)
-    dry_run = getattr(args, "dry_run", False)
-    bidirectional = getattr(args, "bidirectional", False)
+    top_n = args.top
+    dry_run = args.dry_run
+    bidirectional = args.bidirectional
 
     print(f"Finding notes related to: {path}")
     related = find_related(client, path, top=top_n)

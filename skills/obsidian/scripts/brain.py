@@ -77,7 +77,7 @@ def _brain_note_path(brain_type: str, title: str | None, scope: tuple[str, str, 
     else:
         slug = "untitled"
     today = date.today().isoformat()
-    subdir = BRAIN_TYPE_DIRS.get(brain_type, brain_type)
+    subdir = BRAIN_TYPE_DIRS[brain_type]
 
     if kind == "global":
         return f"global/{subdir}/{today}-{slug}.md"
@@ -164,12 +164,12 @@ def cmd_brain(
     args.scope    : required — "global", "<repo>", or "<repo>/<branch>"
     args.title    : optional display title
     args.tags     : optional comma-separated tags (overrides the type default)
-    args.content  : optional positional content string
+    args.content  : optional content string (the --content flag)
     args.content_file : optional file to read content from
     """
     brain_type: str = args.type
     scope: str = args.scope
-    title: str | None = getattr(args, "title", None)
+    title: str | None = args.title
 
     # Resolve content (optional for brain entries)
     content = resolve_content(args, required=False) or ""
@@ -184,7 +184,7 @@ def cmd_brain(
     related_filenames = _find_related_for_brain(client, note_path, title, content)
 
     # Resolve tags
-    raw_tags = getattr(args, "tags", None)
+    raw_tags = args.tags
     if raw_tags:
         tags = [one_line(t) for t in raw_tags.split(",") if t.strip()]
     else:

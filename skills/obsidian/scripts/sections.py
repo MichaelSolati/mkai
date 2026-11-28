@@ -47,8 +47,6 @@ class _Note:
 def _read_note(client: ObsidianClient, vault_path: str) -> _Note:
     """GET the file as text/markdown."""
     raw = client.request("GET", f"/vault/{vault_path}", accept="text/markdown")
-    if not isinstance(raw, str):
-        raise SystemExit(f"Could not read {vault_path!r} as text")
     return _Note(raw)
 
 
@@ -132,8 +130,8 @@ def cmd_inject(client: ObsidianClient, args) -> None:
       path       -- vault-relative note path
       heading    -- target section heading text (exact, case-insensitive)
       position   -- "before" | "after"
-      content    -- inline content string (mutually exclusive with file)
-      file       -- path to a file to read content from
+      content    -- inline content string (mutually exclusive with content_file)
+      content_file -- path to a file to read content from
     """
     vault_path = normalize_path(args.path, "note")
     content = resolve_content(args).rstrip("\n")
@@ -211,7 +209,7 @@ def cmd_section_rename(client: ObsidianClient, args) -> None:
 def cmd_section_move(client: ObsidianClient, args) -> None:
     """Move a section to immediately after another section.
 
-    args: path, heading (section to move), after_heading (insert point)
+    args: path, heading (section to move), after (insert point)
     """
     vault_path = normalize_path(args.path, "note")
 

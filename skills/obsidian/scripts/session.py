@@ -89,7 +89,7 @@ def cmd_periodic(
     """
     period: str = args.period
 
-    raw_date: str | None = getattr(args, "date", None)
+    raw_date: str | None = args.date
 
     if raw_date:
         try:
@@ -133,7 +133,7 @@ def cmd_commands(
         When absent, GET ``/commands/`` and print each command as
         ``  {id}  {name}``.
     """
-    exec_id: str | None = getattr(args, "exec_id", None)
+    exec_id: str | None = args.exec_id
 
     if exec_id:
         if not re.fullmatch(r"[A-Za-z0-9_.:-]+", exec_id) or ".." in exec_id:
@@ -175,7 +175,7 @@ def cmd_open(
     args.new_leaf  : bool  — when True, open in a new pane/leaf
     """
     path: str = args.path
-    new_leaf: bool = getattr(args, "new_leaf", False)
+    new_leaf: bool = args.new_leaf
 
     path = normalize_path(path, "note")
 

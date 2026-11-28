@@ -141,7 +141,7 @@ def _():
     from scripts.utils import list_all_notes
     err = io.StringIO()
     with redirect_stderr(err):
-        got = list_all_notes(_deep_client(), "d0")
+        got = list_all_notes(_deep_client())
     assert_eq(got, ["d0/top.md"])
     assert_eq(err.getvalue().count("more than 50 folders deep"), 1, err.getvalue())
 

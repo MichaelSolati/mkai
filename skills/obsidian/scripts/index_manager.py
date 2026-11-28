@@ -55,14 +55,14 @@ def warn_swallowed(exc: BaseException) -> None:
         print(f"[obsidian] Index not updated: {exc.message}", file=sys.stderr)
 
 
-def best_effort(fn, *args, **kwargs) -> bool:
-    """Call ``fn(*args, **kwargs)`` for an index step that must not fail the command.
+def best_effort(fn, *args) -> bool:
+    """Call ``fn(*args)`` for an index step that must not fail the command.
 
     Any ``Exception`` is caught and passed to :func:`warn_swallowed`, so the exit code
     stays 0. Returns True if the call finished, False if it failed.
     """
     try:
-        fn(*args, **kwargs)
+        fn(*args)
     except Exception as e:  # noqa: BLE001
         warn_swallowed(e)
         return False
@@ -168,8 +168,6 @@ def index_add(client: ObsidianClient, path: str, title: str | None = None) -> No
             print(f"[obsidian] Index not updated: could not read {index_path} ({e.message})", file=sys.stderr)
             return
         existing = None
-    if existing is not None and not isinstance(existing, str):
-        existing = ""
 
     if existing is not None and _entry_re(stem_no_ext).search(existing):
         return  # already indexed

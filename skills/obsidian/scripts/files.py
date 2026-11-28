@@ -169,7 +169,7 @@ def cmd_patch(
         # try to parse as JSON for typed values, fall back to string
         try:
             instruction["value"] = json.loads(content) if content else None
-        except (json.JSONDecodeError, TypeError):
+        except json.JSONDecodeError:
             instruction["value"] = content
     else:
         instruction["content"] = content or ""
@@ -467,13 +467,10 @@ def cmd_toc(
     """Print the heading outline (table of contents) for a note.
 
     Output format per line:
-      L{line_num}   {'  ' * (level-1)}{hashes} {title}
+      L{line_num} {'  ' * (level-1)}{hashes} {title}
     """
     path = normalize_path(args.path, "note")
     raw = client.request("GET", f"/vault/{path}", accept="text/markdown")
-    if not isinstance(raw, str):
-        print("(no content)")
-        return
 
     found = False
     for i, level, title in iter_headings(raw.splitlines()):

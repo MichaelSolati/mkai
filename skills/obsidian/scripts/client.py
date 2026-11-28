@@ -187,7 +187,7 @@ class ObsidianClient:
         method: str,
         path: str,
         *,
-        body: dict | str | bytes | None = None,
+        body: dict | str | None = None,
         headers: dict[str, str] | None = None,
         accept: str = "application/json",
         content_type: str | None = None,
@@ -242,8 +242,6 @@ class ObsidianClient:
             elif isinstance(body, str):
                 data = body.encode()
                 hdrs.setdefault("Content-Type", "text/markdown")
-            else:
-                data = body
         if content_type:
             hdrs["Content-Type"] = content_type
 
@@ -272,8 +270,6 @@ class ObsidianClient:
                     "then run `auth set` to update it.",
                 ) from None
             raise ObsidianError(e.code, f"HTTP {e.code}: {raw_err[:500]}") from None
-        except PinMismatchError as e:
-            raise ObsidianError(5, str(e)) from None
         except urllib.error.URLError as e:
             if isinstance(e.reason, PinMismatchError):
                 raise ObsidianError(5, str(e.reason)) from None
@@ -365,20 +361,18 @@ class ObsidianClient:
         path: str,
         target_type: str,
         target: str,
-        scope: str = "content",
     ) -> str | dict:
         """GET a sub-part of a note using URL path segments.
 
-        target_type: "heading" | "frontmatter" | "block"
-        target: the heading text, frontmatter key, or block id (raw, unencoded)
-        scope: "content" (default) | "marker" | "markerAndContent"
+        target_type: "heading" | "frontmatter"
+        target: the heading text or frontmatter key (raw, unencoded)
 
         Builds: /vault/{encoded-note-path}/{target_type}/{encoded-target}
         Encoding: each note path segment and the target are encoded with
         safe="" so that any '/' within a segment (e.g. a heading named
         "TODO/DONE") becomes %2F and is not treated as a path separator.
 
-        Returns str for heading/block, dict for frontmatter field.
+        Returns str for heading, dict for frontmatter field.
         """
         # Encode each segment of the note path individually (preserving '/' as separator).
         encoded_path = "/".join(
@@ -395,13 +389,10 @@ class ObsidianClient:
         else:
             encoded_target = urllib.parse.quote(target, safe="")
         url_path = f"/vault/{encoded_path}/{target_type}/{encoded_target}"
-        hdrs: dict[str, str] = {}
-        if scope != "content":
-            hdrs["Target-Scope"] = scope
         # The server only honors a sub-part target for text/markdown or application/json.
         # With note+json it ignores the target and returns the whole note.
-        accept = "text/markdown" if target_type in ("heading", "block") else "application/json"
-        return self.request("GET", url_path, headers=hdrs or None, accept=accept, _preencoded=True)
+        accept = "text/markdown" if target_type == "heading" else "application/json"
+        return self.request("GET", url_path, accept=accept, _preencoded=True)
 
     # ------------------------------------------------------------------
     # Typed write methods
@@ -420,6 +411,10 @@ class ObsidianClient:
 
         Whether Obsidian also updates links itself isn't relied on: `links.rewrite_links` does it.
         """
+        # http.client sends header values as Latin-1 and refuses control characters. A name that fits
+        # is sent as it always was; any other (Japanese, Cyrillic, a newline) is percent-encoded.
+        if not all(" " <= c <= "~" or "\xa0" <= c <= "\xff" for c in destination):
+            destination = urllib.parse.quote(destination, safe="/")
         self.request("MOVE", f"/vault/{path}", headers={"Destination": destination})
 
     def delete_file(self, path: str) -> None:
@@ -504,7 +499,7 @@ def make_client(args, cfg: dict) -> ObsidianClient:
     Raises :class:`auth.AuthError` when no API key is configured and
     :class:`ObsidianError` when the URL is not safe to send the key to.
     """
-    api_url = get_api_url(cfg, getattr(args, "api_url", None))
+    api_url = get_api_url(cfg, args.api_url)
     scheme, host, port = validate_url(api_url)
     api_key, _source = auth.require_key()
     fingerprint = ensure_pin(host, port, cfg) if scheme == "https" else None

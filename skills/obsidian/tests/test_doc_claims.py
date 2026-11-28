@@ -50,6 +50,19 @@ def _():
         assert_in("some-name", read(run, "notes/some-name.md"))
 
 
+@test("init --force replaces the note, and its --help says so")
+def _():
+    with harness_full() as (run, _seed):
+        run("init", "notes/f.md", "--content", "first body")
+        run("init", "notes/f.md", "--content", "second body", "--force")
+        out = read(run, "notes/f.md")
+        assert_in("second body", out)
+        assert_not_in("first body", out)
+        help_text = " ".join(run("init", "--help").stdout.split())
+        assert_in("--force Replace an existing note", help_text)
+        assert_not_in("Append", help_text)
+
+
 @test("init: rejects a type outside the documented list")
 def _():
     with harness_full() as (run, _seed):

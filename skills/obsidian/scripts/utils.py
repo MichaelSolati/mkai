@@ -1,7 +1,7 @@
 """Obsidian skill — shared utilities.
 
-Frontmatter stripping, skill-ignore,
-and the print_note helper.  Stdlib only, Python 3.10+.
+Shared helpers for content arguments, Markdown scanning, skill-ignore, vault
+listing and note printing.  Stdlib only, Python 3.10+.
 """
 
 from __future__ import annotations
@@ -418,13 +418,13 @@ def report_failed_backlinks(failed: list[str], total: int) -> None:
         )
 
 
-def list_all_notes(client, folder: str = "") -> list[str]:
-    """Recursively list all .md file paths under folder (default: vault root).
+def list_all_notes(client) -> list[str]:
+    """Recursively list all .md file paths in the vault.
 
     A folder that can't be listed is named on stderr and skipped, so what is under it is not
     checked. Re-raises fatal errors (``.fatal``).
     """
-    return _list_notes_recursive(client, folder, depth=0, visited=set())
+    return _list_notes_recursive(client, "", depth=0, visited=set())
 
 
 MAX_LIST_DEPTH = 50  # folders below the starting folder that a recursive listing reads
