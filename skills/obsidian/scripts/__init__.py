@@ -1,0 +1,1 @@
+# Zero external dependencies — stdlib only, Python 3.10+
