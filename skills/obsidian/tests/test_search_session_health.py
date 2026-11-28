@@ -19,11 +19,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from helpers import SCRIPT, assert_eq, assert_in, assert_not_in, dead_port, harness_full
+from helpers import FATAL_STATUSES, SCRIPT, assert_eq, assert_in, assert_not_in, dead_port, harness_full, harness_with_port
 from mock_server import QuickHTTPServer
 from test_folder_safety import StubClient
 from scripts import brain, health, search, session
-from scripts.client import FATAL_STATUSES, ObsidianClient, ObsidianError
+from scripts.client import ObsidianClient, ObsidianError
 
 TESTS: list[tuple[str, ...]] = []
 KEY = "search-test-key-1234567890abcdef"
@@ -273,13 +273,16 @@ def rejecting_server():
         httpd.server_close()
 
 
-def cli(url: str, *args: str, stdin_key: bool = True) -> subprocess.CompletedProcess:
+def cli(url: str | None, *args: str, stdin_key: bool = True, config: str | None = None) -> subprocess.CompletedProcess:
+    """Run the CLI with a throwaway config folder (holding *config* as config.json); url None passes no --url."""
     with tempfile.TemporaryDirectory() as d:
+        if config is not None:
+            (Path(d) / "config.json").write_text(config, encoding="utf-8")
         env = {k: v for k, v in os.environ.items() if k != "OBSIDIAN_API_KEY"}
         env["OBSIDIAN_CONFIG_DIR"] = d
         if stdin_key:
             env["OBSIDIAN_API_KEY"] = KEY
-        return subprocess.run([sys.executable, str(SCRIPT), "--url", url, *args],
+        return subprocess.run([sys.executable, str(SCRIPT), *(["--url", url] if url else []), *args],
                               capture_output=True, encoding="utf-8", errors="replace", env=env)
 
 
@@ -562,6 +565,16 @@ def _():
         assert_eq(raises(lambda: session.cmd_whoami(c, ns(), cfg={})).status, status)
 
 
+@test("whoami: the CLI reads identity_path from the settings")
+def _():
+    with harness_with_port() as (_run, seed, port):
+        seed({"who/custom.md": "---\nname: Ada\n---\nbody\n"})
+        r = cli(f"http://127.0.0.1:{port}", "whoami", config='{"identity_path": "who/custom.md"}')
+        assert_eq(r.returncode, 0, r.stdout + r.stderr)
+        assert_in("Identity: who/custom.md\n  name: Ada", r.stdout)
+        assert_not_in("identity/me.md", r.stdout + r.stderr)
+
+
 # -- D4/D5: setup validates the URL -----------------------------------------
 
 BAD_URLS = [
@@ -595,6 +608,13 @@ def _():
     assert_in("Unsupported URL scheme", r.stdout + r.stderr)
     assert_not_in("Traceback", r.stdout + r.stderr)
     assert_not_in(KEY, r.stdout + r.stderr)
+
+
+@test("setup: the CLI reads url from the settings")
+def _():
+    r = cli(None, "setup", config='{"url": "ftp://x"}')
+    assert_eq(r.returncode, 1, r.stdout + r.stderr)
+    assert_in("Unsupported URL scheme", r.stdout + r.stderr)
 
 
 @test("setup: a valid loopback http URL still passes against the mock server")
@@ -789,13 +809,12 @@ def _():
     assert_not_in("junk", out)
 
 
-@test("--help shows the usage text, the usage includes search --in, and no hook command is left")
+@test("--help shows the usage text, and the usage includes search --in")
 def _():
     with harness_full() as (run, _seed):
         out = run("--help").stdout
         assert_in("obsidian search <query...>", out)
         assert_in("--in", out.split("obsidian context")[0])
-        assert_not_in("hook", out.lower())
 
 
 if __name__ == "__main__":

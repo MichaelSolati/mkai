@@ -1,6 +1,6 @@
 """Obsidian skill — shared utilities.
 
-Path normalization, frontmatter stripping, skill-ignore,
+Frontmatter stripping, skill-ignore,
 and the print_note helper.  Stdlib only, Python 3.10+.
 """
 
@@ -16,7 +16,6 @@ import uuid
 from pathlib import Path
 
 from .client import ObsidianError
-from .paths import notice
 from .paths import split_extension
 
 # ---------------------------------------------------------------------------
@@ -24,90 +23,6 @@ from .paths import split_extension
 # ---------------------------------------------------------------------------
 
 _SKILL_DIR = Path(__file__).resolve().parent.parent
-
-
-# ---------------------------------------------------------------------------
-# Path normalization
-# ---------------------------------------------------------------------------
-
-
-def normalize_path(
-    path: str,
-    kind: str = "note",
-    *,
-    notify: bool = True,
-) -> str:
-    """Make a vault-relative path safe to embed in a REST URL.
-
-    This never changes names, so it is right for paths that already exist. To
-    create a new path, call it first and then ``paths.resolve_new_path``.
-
-    Parameters
-    ----------
-    path:
-        Raw vault path supplied by the caller.
-    kind:
-        ``"note"`` — strips trailing ``/``, appends ``.md`` if no extension.
-        ``"folder"`` — ensures a trailing ``/``.
-        Any other value — returned as-is after common checks.
-    notify:
-        Print a stderr notice for each change. A caller that reports the whole change
-        itself (``files._creation_path``) turns this off.
-
-    Raises
-    ------
-    SystemExit
-        On empty paths, ``?``/``#`` characters, or ``..`` traversal segments.
-    """
-    original = path
-    path = path.strip()
-    _warn_normalized = notice if notify else (lambda *_: None)
-
-    if not path:
-        raise SystemExit("Path must not be empty")
-
-    # Block URL-breaking and traversal characters
-    if any(c in path for c in ("?", "#")):
-        raise SystemExit(
-            f"Path contains URL-breaking characters (?, #): {path!r}\n"
-            "Use percent-encoding or rename the file."
-        )
-    if "\\" in path:
-        path = path.replace("\\", "/")
-        _warn_normalized(original, path, "backslash read as '/'")
-    for seg in path.split("/"):
-        if seg == "..":
-            raise SystemExit(f"Path traversal not allowed: {path!r}")
-
-    # Strip leading slash
-    if path.startswith("/"):
-        path = path.lstrip("/")
-        _warn_normalized(original, path, "leading '/' stripped")
-
-    if not path:
-        raise SystemExit("Path resolves to empty after stripping leading '/'")
-
-    # Drop '.' and empty segments ('docs/./c.md', 'docs//c.md'); keep a trailing '/'
-    parts = [seg for seg in path.split("/") if seg not in ("", ".")]
-    if not parts:
-        raise SystemExit(f"Path resolves to empty: {original.strip()!r}")
-    collapsed = "/".join(parts) + ("/" if path.endswith("/") else "")
-    if collapsed != path:
-        path = collapsed
-        _warn_normalized(original, path, "'.' and empty segments removed")
-
-    if kind == "note":
-        if path.endswith("/"):
-            path = path.rstrip("/")
-            _warn_normalized(original, path, "trailing '/' stripped — interpreting as a note path")
-        if not split_extension(Path(path).name)[1]:
-            path = path + ".md"
-            _warn_normalized(original, path, "'.md' extension added")
-    elif kind == "folder":
-        if not path.endswith("/"):
-            path = path + "/"
-
-    return path
 
 
 # ---------------------------------------------------------------------------
@@ -152,7 +67,7 @@ def resolve_content(args, *, required: bool = True) -> str | None:
     raises :exc:`SystemExit` when ``required=True``.
     """
     content = getattr(args, "content", None)
-    content_file = getattr(args, "content_file", None) or getattr(args, "file", None)
+    content_file = getattr(args, "content_file", None)
     first = getattr(args, "first_content_flag", None)
     if content_file and (content is None or first != "content"):
         return _read_content_file(content_file)
@@ -268,7 +183,7 @@ _SKILL_IGNORE_VAULT_PATH = "_meta/skill-ignore.md"
 _SKILL_IGNORE_TEMPLATE_PATH = _SKILL_DIR / "references" / "skill-ignore-template.md"
 
 
-def load_skill_ignore(client: "ObsidianClient", seed: bool = True) -> list[str]:
+def load_skill_ignore(client, seed: bool = True) -> list[str]:
     """Load skill-ignore patterns from ``_meta/skill-ignore.md`` in the vault.
 
     On first call the result is cached in :data:`_skill_ignore_cache`.

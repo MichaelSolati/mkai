@@ -14,10 +14,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from helpers import assert_eq, assert_in, assert_not_in
+from helpers import FATAL_STATUSES, assert_eq, assert_in, assert_not_in
 from test_folder_safety import StubClient
 from scripts import files, links, sections
-from scripts.client import FATAL_STATUSES, ObsidianError
+from scripts.client import ObsidianError
 from scripts.utils import iter_headings
 
 TESTS: list[tuple[str, ...]] = []
@@ -51,11 +51,6 @@ def capture(fn) -> str:
 
 
 # -- C1: fatal statuses -----------------------------------------------------
-
-@test("FATAL_STATUSES is one shared constant: offline, TLS pin, rejected key")
-def _():
-    assert_eq(FATAL_STATUSES, (3, 5, 401, 403))
-
 
 @test("rewrite_links: offline, TLS-pin and rejected-key errors on a write propagate")
 def _():

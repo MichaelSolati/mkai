@@ -1,6 +1,6 @@
 """health.py — Vault health diagnostics and setup verification.
 
-Commands exported (registered in DISPATCH):
+Commands exported (setup is called from obsidian.py, the rest are in DISPATCH):
   vault-status, link-health, setup
 
 (index-update is in index_manager.py)
@@ -29,7 +29,7 @@ from .utils import iter_fenced, list_all_notes, read_raw, strip_md
 # ---------------------------------------------------------------------------
 
 
-def cmd_vault_status(client, args, **_kw):
+def cmd_vault_status(client, args):
     all_notes = list_all_notes(client)
 
     # Count by top-level sphere (first path segment)
@@ -51,7 +51,7 @@ def cmd_vault_status(client, args, **_kw):
 _EXTERNAL_RE = re.compile(r"^[a-z][a-z0-9+.-]*:", re.IGNORECASE)  # https:, mailto:, ...
 
 
-def _link_targets(raw: str, note_path: str) -> list[tuple[str, bool]]:
+def _link_targets(raw: str) -> list[tuple[str, bool]]:
     """Return ``(target, is_markdown)`` for each link in *raw* outside code.
 
     Uses the same link patterns as ``links.py``, so escaped pipes, headings, aliases and
@@ -75,7 +75,6 @@ def _link_targets(raw: str, note_path: str) -> list[tuple[str, bool]]:
 def cmd_link_health(
     client: ObsidianClient,
     args,
-    **_kw,
 ) -> None:
     """Crawl all vault notes and report broken links and orphaned notes.
 
@@ -117,7 +116,7 @@ def cmd_link_health(
         if not raw:
             continue
 
-        for target_raw, is_md in _link_targets(raw, note_path):
+        for target_raw, is_md in _link_targets(raw):
             if not is_md:
                 target_raw = re.split(r"[#^]", target_raw, maxsplit=1)[0].strip()
             if not target_raw:
@@ -174,10 +173,8 @@ def cmd_link_health(
 
 
 def cmd_setup(
-    client_or_none,  # unused; setup builds its own client step by step
     args,
-    cfg: dict | None = None,
-    **_kw,
+    cfg: dict,
 ) -> None:
     """Verify credentials, TLS pin, and connectivity, one step at a time.
 
@@ -185,7 +182,6 @@ def cmd_setup(
     that fails. Exits 1 when any item fails, except offline (3),
     a changed certificate (5) and a rejected key (4), which main() maps.
     """
-    cfg = cfg if cfg is not None else {}
     issues: list[str] = []
     fatal: ObsidianError | None = None  # re-raised after the report so main() picks the exit code
 

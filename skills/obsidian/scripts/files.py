@@ -14,10 +14,11 @@ from pathlib import Path
 
 from .client import ObsidianClient, ObsidianError
 from .paths import (
-    checked_segment, join_path, notice, resolve_destination_folder, resolve_new_path, split_extension,
+    checked_segment, join_path, normalize_path, notice, resolve_destination_folder, resolve_new_path,
+    split_extension,
 )
 from .utils import (
-    case_only, iter_headings, move_note, name_is_listed, normalize_path, note_exists, one_line,
+    case_only, iter_headings, move_note, name_is_listed, note_exists, one_line,
     format_value, print_note, resolve_content, yaml_quote,
 )
 from . import folders, index_manager, links
@@ -316,7 +317,7 @@ def cmd_move(
     Folders that don't exist yet are slugified, and the file keeps its name.
     """
     old_path = normalize_path(args.path, "note")
-    to_folder = resolve_destination_folder(client, args.to, normalize_path)
+    to_folder = resolve_destination_folder(client, args.to)
     new_path = join_path(to_folder, Path(old_path).name)
     _ensure_free(client, new_path, old_path)
     if _is_new_file(client, old_path):

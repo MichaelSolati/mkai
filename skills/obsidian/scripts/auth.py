@@ -34,7 +34,7 @@ GET_KEY_HINT = "Obsidian → Settings → Community plugins → Local REST API �
 class AuthError(Exception):
     """A credential problem the user has to fix. Carries a stable error code.
 
-    obsidian.main() prints {"error": code, "message": message, "fix": fix} as
+    obsidian._fail_auth prints {"error": code, "message": message, "fix": fix} as
     JSON on stderr and exits 4. Treat ``code`` as part of the public surface.
     """
 

@@ -425,7 +425,7 @@ def rebuild_vault_index(client: ObsidianClient) -> None:
 # ---------------------------------------------------------------------------
 
 
-def cmd_index_update(client: ObsidianClient, args, **_kw) -> None:
+def cmd_index_update(client: ObsidianClient, args) -> None:
     """Rebuild ``_meta/index.md`` from current vault state.
 
     Args checked

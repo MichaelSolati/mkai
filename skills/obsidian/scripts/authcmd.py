@@ -12,7 +12,7 @@ import json
 import sys
 
 from . import auth
-from .settings import get_api_url, load_settings, save_settings
+from .settings import get_api_url, save_settings
 
 
 def _print(data: dict) -> None:
@@ -27,8 +27,7 @@ def _read_key() -> str:
     return sys.stdin.readline()
 
 
-def cmd_auth(args, cfg: dict | None = None) -> None:
-    cfg = cfg if cfg is not None else load_settings()
+def cmd_auth(args, cfg: dict) -> None:
     action = args.auth_action
 
     if action == "set":
@@ -57,6 +56,3 @@ def cmd_auth(args, cfg: dict | None = None) -> None:
             _print({"pinned": None, "note": "The next connection pins Obsidian's current certificate."})
             return
         _print({"pinned": cfg.get("cert_sha256"), "url": get_api_url(cfg)})
-        return
-
-    raise SystemExit(f"Unknown auth action: {action}")

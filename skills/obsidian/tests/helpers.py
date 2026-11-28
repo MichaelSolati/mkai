@@ -29,6 +29,9 @@ MOCK_SERVER = TESTS_DIR / "mock_server.py"
 
 _DUMMY_KEY = "test-api-key-0000000000000000"
 
+# Statuses of fatal errors (`ObsidianError.fatal`): offline (3), TLS pin mismatch (5), rejected key (401, 403).
+FATAL_STATUSES = (3, 5, 401, 403)
+
 # A suite that hangs dies after five minutes with every thread's stack, not as a silent CI timeout.
 faulthandler.dump_traceback_later(300, exit=True)
 # A Windows console can't print every test name or CLI line (such as an arrow); print "?" instead of crashing.

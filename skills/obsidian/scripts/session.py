@@ -1,6 +1,6 @@
 """session.py — Session, periodic, commands, and open operations.
 
-Commands exported (registered in DISPATCH):
+Commands exported (registered in obsidian.py; whoami is called there with the settings):
   active, whoami, periodic, commands, open
 
 Stdlib only.  Python 3.10+.
@@ -14,7 +14,8 @@ from datetime import date
 
 from .client import ObsidianClient, ObsidianError
 from .settings import get_identity_path
-from .utils import format_value, normalize_path, print_note
+from .paths import normalize_path
+from .utils import format_value, print_note
 
 # ---------------------------------------------------------------------------
 # cmd_active
@@ -24,7 +25,6 @@ from .utils import format_value, normalize_path, print_note
 def cmd_active(
     client: ObsidianClient,
     args,
-    **_kw,
 ) -> None:
     """Print the currently active (open) note in Obsidian."""
     note = client.request(
@@ -43,11 +43,10 @@ def cmd_active(
 def cmd_whoami(
     client: ObsidianClient,
     args,
-    cfg: dict | None = None,
-    **_kw,
+    cfg: dict,
 ) -> None:
     """Print the identity note's frontmatter (default ``identity/me.md``)."""
-    id_path = get_identity_path(cfg or {})
+    id_path = get_identity_path(cfg)
     try:
         note = client.request(
             "GET",
@@ -72,7 +71,6 @@ def cmd_whoami(
 def cmd_periodic(
     client: ObsidianClient,
     args,
-    **_kw,
 ) -> None:
     """Print a periodic note (daily, weekly, monthly, quarterly, yearly).
 
@@ -120,7 +118,6 @@ def cmd_periodic(
 def cmd_commands(
     client: ObsidianClient,
     args,
-    **_kw,
 ) -> None:
     """List available Obsidian commands, or execute one by ID.
 
@@ -164,7 +161,6 @@ def cmd_commands(
 def cmd_open(
     client: ObsidianClient,
     args,
-    **_kw,
 ) -> None:
     """Open a vault file in the Obsidian UI.
 

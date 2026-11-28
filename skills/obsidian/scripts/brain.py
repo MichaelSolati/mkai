@@ -155,7 +155,6 @@ def _find_related_for_brain(
 def cmd_brain(
     client: ObsidianClient,
     args,
-    **_kw,
 ) -> None:
     """Capture a scoped brain entry as a standalone linked vault note.
 
@@ -166,7 +165,7 @@ def cmd_brain(
     args.title    : optional display title
     args.tags     : optional comma-separated tags (overrides the type default)
     args.content  : optional positional content string
-    args.file / args.content_file : optional file to read content from
+    args.content_file : optional file to read content from
     """
     brain_type: str = args.type
     scope: str = args.scope

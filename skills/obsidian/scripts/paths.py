@@ -23,6 +23,7 @@ from __future__ import annotations
 import re
 import sys
 import unicodedata
+from pathlib import Path
 
 from .client import ObsidianError
 
@@ -114,10 +115,89 @@ def _existing_names(client, folder: str) -> set[str] | None:
     return None
 
 
+def normalize_path(
+    path: str,
+    kind: str = "note",
+    *,
+    notify: bool = True,
+) -> str:
+    """Make a vault-relative path safe to embed in a REST URL.
+
+    This never changes names, so it is right for paths that already exist. To
+    create a new path, call it first and then ``paths.resolve_new_path``.
+
+    Parameters
+    ----------
+    path:
+        Raw vault path supplied by the caller.
+    kind:
+        ``"note"`` — strips trailing ``/``, appends ``.md`` if no extension.
+        ``"folder"`` — ensures a trailing ``/``.
+        Any other value — returned as-is after common checks.
+    notify:
+        Print a stderr notice for each change. A caller that reports the whole change
+        itself (``files._creation_path``) turns this off.
+
+    Raises
+    ------
+    SystemExit
+        On empty paths, ``?``/``#`` characters, or ``..`` traversal segments.
+    """
+    original = path
+    path = path.strip()
+    _warn_normalized = notice if notify else (lambda *_: None)
+
+    if not path:
+        raise SystemExit("Path must not be empty")
+
+    # Block URL-breaking and traversal characters
+    if any(c in path for c in ("?", "#")):
+        raise SystemExit(
+            f"Path contains URL-breaking characters (?, #): {path!r}\n"
+            "Use percent-encoding or rename the file."
+        )
+    if "\\" in path:
+        path = path.replace("\\", "/")
+        _warn_normalized(original, path, "backslash read as '/'")
+    for seg in path.split("/"):
+        if seg == "..":
+            raise SystemExit(f"Path traversal not allowed: {path!r}")
+
+    # Strip leading slash
+    if path.startswith("/"):
+        path = path.lstrip("/")
+        _warn_normalized(original, path, "leading '/' stripped")
+
+    if not path:
+        raise SystemExit("Path resolves to empty after stripping leading '/'")
+
+    # Drop '.' and empty segments ('docs/./c.md', 'docs//c.md'); keep a trailing '/'
+    parts = [seg for seg in path.split("/") if seg not in ("", ".")]
+    if not parts:
+        raise SystemExit(f"Path resolves to empty: {original.strip()!r}")
+    collapsed = "/".join(parts) + ("/" if path.endswith("/") else "")
+    if collapsed != path:
+        path = collapsed
+        _warn_normalized(original, path, "'.' and empty segments removed")
+
+    if kind == "note":
+        if path.endswith("/"):
+            path = path.rstrip("/")
+            _warn_normalized(original, path, "trailing '/' stripped — interpreting as a note path")
+        if not split_extension(Path(path).name)[1]:
+            path = path + ".md"
+            _warn_normalized(original, path, "'.md' extension added")
+    elif kind == "folder":
+        if not path.endswith("/"):
+            path = path + "/"
+
+    return path
+
+
 def resolve_new_path(client, path: str, kind: str = "note", *, original: str | None = None) -> str:
     """Slugify the parts of *path* that don't exist yet.
 
-    *path* must already be normalized (see ``utils.normalize_path``). Segments that
+    *path* must already be normalized (see ``normalize_path``). Segments that
     exist in the vault keep their exact names, and everything below the first missing
     segment is slugified. *original* is what the user typed, for the stderr notice
     (default: *path*).
@@ -149,13 +229,12 @@ def join_path(parent: str, name: str) -> str:
     return f"{parent}/{name}" if parent else name
 
 
-def resolve_destination_folder(client, raw: str, normalize) -> str:
+def resolve_destination_folder(client, raw: str) -> str:
     """The folder a move targets, without a trailing slash; ``""`` for the vault root.
 
-    ``/``, ``.`` and ``./`` mean the root. Anything else is normalized with *normalize*
-    (``utils.normalize_path``) and slugified where it doesn't exist yet. *normalize* is passed
-    in because ``utils`` imports this module, so this module can't import it back.
+    ``/``, ``.`` and ``./`` mean the root. Anything else is normalized
+    (``normalize_path``) and slugified where it doesn't exist yet.
     """
     if raw.strip().replace("\\", "/") in ("/", ".", "./"):
         return ""
-    return resolve_new_path(client, normalize(raw, "folder"), "folder").rstrip("/")
+    return resolve_new_path(client, normalize_path(raw, "folder"), "folder").rstrip("/")

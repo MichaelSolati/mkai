@@ -8,12 +8,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from helpers import assert_eq, assert_in, assert_not_in
+from helpers import FATAL_STATUSES, assert_eq, assert_in, assert_not_in
 from scripts import files, folders, index_manager
-from scripts.client import FATAL_STATUSES, ObsidianClient, ObsidianError
+from scripts.client import ObsidianClient, ObsidianError
 
 TESTS: list[tuple[str, ...]] = []
-FATAL = FATAL_STATUSES
 
 
 def test(name: str):
@@ -270,7 +269,7 @@ def _relocate_vault() -> StubClient:
 
 @test("folder-move: offline, bad key and TLS errors stop the loop instead of counting as failures")
 def _():
-    for status in FATAL:
+    for status in FATAL_STATUSES:
         client = _relocate_vault()
         client.fail[("MOVE", "a/1.md")] = status
         _out, _err, exc = _quiet(folders.folder_relocate, client, "a", "b")
@@ -289,7 +288,7 @@ def _():
 
 @test("folder-delete: offline, bad key and TLS errors stop the loop instead of counting as failures")
 def _():
-    for status in FATAL:
+    for status in FATAL_STATUSES:
         client = _relocate_vault()
         client.fail[("DELETE", "a/1.md")] = status
         try:
@@ -696,7 +695,7 @@ FOUR = {f"a/{n}.md": n for n in "wxyz"}
 
 @test("folder-rename: a fatal error mid-move indexes the files that already moved, in order")
 def _():
-    for status in FATAL:
+    for status in FATAL_STATUSES:
         client = StubClient(FOUR)
         client.fail[("MOVE", "a/y.md")] = status
         _o, _e, exc = _rename(client)
@@ -706,7 +705,7 @@ def _():
 
 @test("folder-rename: a fatal error while indexing stops at the first index error and leaves no index")
 def _():
-    for status in FATAL:
+    for status in FATAL_STATUSES:
         client = StubClient(FOUR)
         client.fail[("MOVE", "a/y.md")] = status
         client.fail[("GET", "b/index.md")] = status
@@ -739,7 +738,7 @@ def _():
 @test("rewrite_links: a fatal status on a read propagates")
 def _():
     from scripts import links
-    for status in FATAL:
+    for status in FATAL_STATUSES:
         client = StubClient({"b/1.md": "one", "r.md": "[[a/1]]"})
         client.fail[("GET", "r.md")] = status
         try:
@@ -816,7 +815,7 @@ def _():
 
 @test("remove_empty_folder: a fatal error listing or deleting propagates; a 500 is swallowed")
 def _():
-    for status in FATAL:
+    for status in FATAL_STATUSES:
         client = StubClient({})
         client.fail[("DELETE", "a")] = status  # the folder is empty, so the delete is reached
         try:
@@ -972,7 +971,7 @@ HEADLINE = ("2 of 4 file(s) moved before the error. These did not move:\n  a/y.m
 
 @test("folder-rename: a fatal error mid-move names each note whose links could not be updated, after the headline and before the index")
 def _():
-    for status in FATAL:
+    for status in FATAL_STATUSES:
         client = StubClient({**FOUR, "ref.md": "[[a/w]]"})
         client.fail[("MOVE", "a/y.md")] = status
         client.fail[("PUT", "ref.md")] = 500
@@ -1027,7 +1026,7 @@ for _kind in ("rename", "move"):
     def _(kind=_kind):
         t = _target(kind)
         verb = "Renamed" if kind == "rename" else "Moved"
-        for status in FATAL:
+        for status in FATAL_STATUSES:
             client = StubClient({**PLAIN, "ref.md": "[[src/a]]"})
             client.fail[("GET", "ref.md")] = status
             out, _err, exc = _run(kind, client)
@@ -1048,7 +1047,7 @@ for _kind in ("rename", "move"):
 
 @test("folder-rename: a fatal error while rewriting links still retitles the folder's index, and a retry changes nothing")
 def _():
-    for status in FATAL:
+    for status in FATAL_STATUSES:
         client = StubClient({**PLAIN, "ref.md": "[[src/a]]"})
         client.fail[("GET", "ref.md")] = status
         out, _err, exc = _run("rename", client)
@@ -1064,7 +1063,7 @@ def _():
 
 @test("folder-rename: a fatal link error followed by a fatal index error stops at the first index error")
 def _():
-    for status in FATAL:
+    for status in FATAL_STATUSES:
         client = StubClient({**PLAIN, "ref.md": "[[src/a]]"})
         client.fail[("GET", "dst/index.md")] = status  # the link rewrite reads it first, then the index step
         _o, _e, exc = _run("rename", client)
@@ -1086,7 +1085,7 @@ def _():
 
 @test("leftover_hint: a fatal status on the listing propagates; a 500 says nothing")
 def _():
-    for status in FATAL:
+    for status in FATAL_STATUSES:
         client = StubClient({"a/index.md": "# A\n"})
         client.fail[("GET", "a/")] = status
         try:
@@ -1102,7 +1101,7 @@ def _():
 
 @test("move: a fatal status on the leftover-folder listing stops the command")
 def _():
-    for status in FATAL:
+    for status in FATAL_STATUSES:
         client = StubClient({"a/n.md": "n", "a/index.md": "# A\n"})
         client.fail[("GET", "a/")] = status
         _o, _e, exc = _quiet(files._report_leftover_folder, client, "a/n.md", False)
@@ -1172,7 +1171,7 @@ def _():
     assert_in("Could not check whether dest/src/ exists", exc.message)
     assert_in("Nothing moved.", exc.message)
     assert_eq(client.vault, before)
-    for status in FATAL:
+    for status in FATAL_STATUSES:
         client = StubClient({"src/a.md": "a", "dest/x.md": "x"})
         client.fail[("GET", "dest/src/")] = status
         _o, _e, exc = _quiet(folders.cmd_folder_move, client, Namespace(path="src", to="dest"))
@@ -1181,7 +1180,7 @@ def _():
 
 @test("folder-move: a fatal listing error (source or destination) keeps its own status and message")
 def _():
-    for status in FATAL:
+    for status in FATAL_STATUSES:
         for listing in ("src/", "dest/src/"):
             client = StubClient({"src/a.md": "a", "dest/x.md": "x"})
             client.fail[("GET", listing)] = status

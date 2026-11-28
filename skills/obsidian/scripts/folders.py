@@ -15,8 +15,10 @@ from datetime import date
 from pathlib import Path
 
 from .client import ObsidianClient, ObsidianError
-from .paths import checked_segment, join_path, notice, resolve_destination_folder, resolve_new_path
-from .utils import case_only, list_all_files, move_note, name_is_listed, normalize_path, note_exists, read_raw
+from .paths import (
+    checked_segment, join_path, normalize_path, notice, resolve_destination_folder, resolve_new_path,
+)
+from .utils import case_only, list_all_files, move_note, name_is_listed, note_exists, read_raw
 from . import index_manager, links
 
 
@@ -454,7 +456,7 @@ def cmd_folder_move(client: ObsidianClient, args) -> None:
     args: path (old folder), to (destination parent)
     """
     old_folder = normalize_path(args.path, "folder").rstrip("/")
-    dest_parent = resolve_destination_folder(client, args.to, normalize_path)
+    dest_parent = resolve_destination_folder(client, args.to)
     new_folder = join_path(dest_parent, Path(old_folder).name)
 
     result = folder_relocate(client, old_folder, new_folder)

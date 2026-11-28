@@ -11,7 +11,8 @@ import sys
 
 from . import links
 from .client import ObsidianClient
-from .utils import iter_headings, normalize_path, resolve_content
+from .paths import normalize_path
+from .utils import iter_headings, resolve_content
 
 
 # ---------------------------------------------------------------------------

@@ -12,9 +12,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from helpers import assert_eq, assert_in, assert_not_in, harness_full, harness_with_port
+from helpers import FATAL_STATUSES, assert_eq, assert_in, assert_not_in, harness_full, harness_with_port
 from scripts import files, folders, index_manager, utils
-from scripts.client import FATAL_STATUSES, ObsidianClient, ObsidianError
+from scripts.client import ObsidianClient, ObsidianError
 from scripts.index_manager import is_stub_index
 
 TESTS: list[tuple[str, ...]] = []

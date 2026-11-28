@@ -63,17 +63,18 @@ Configuration:
   The API key and settings live in the config folder, outside the skill folder
   (~/.config/obsidian-skill/ by default; override with OBSIDIAN_CONFIG_DIR).
   Run `obsidian auth set` to store the key, then `obsidian setup` to verify.
+  `obsidian --url URL <command>` uses that base URL instead of the one in the config.
 """
 
 from __future__ import annotations
 
 import argparse
 import errno
-import inspect
 import json
 import os
 import re
 import sys
+from collections.abc import Callable
 from argparse import ArgumentParser, RawDescriptionHelpFormatter
 
 if __name__ == "__main__" and __package__ is None:
@@ -188,7 +189,7 @@ def _build_parser() -> ArgumentParser:
     s = sub.add_parser("append", help="Append to a note")
     s.add_argument("path")
     add_content_args(s)
-    s.add_argument("--force", action="store_true", help="Overwrite even if the slugified path already exists")
+    s.add_argument("--force", action="store_true", help="Append to the existing note at the slugified path")
 
     s = sub.add_parser("patch", help="Targeted insert/replace within a note")
     s.add_argument("path")
@@ -333,8 +334,8 @@ def _build_parser() -> ArgumentParser:
 # DISPATCH
 # ---------------------------------------------------------------------------
 
-# main() handles setup and auth itself, before it looks here.
-DISPATCH: dict[str, object] = {
+# main() handles setup, auth and whoami itself (they need the settings), before it looks here.
+DISPATCH: dict[str, Callable[..., None]] = {
     # search
     "search":          search.cmd_search,
     "context":         search.cmd_context,
@@ -372,7 +373,6 @@ DISPATCH: dict[str, object] = {
     "brain":           brain.cmd_brain,
     # session
     "active":          session.cmd_active,
-    "whoami":          session.cmd_whoami,
     "periodic":        session.cmd_periodic,
     "commands":        session.cmd_commands,
     "open":            session.cmd_open,
@@ -392,13 +392,6 @@ def _fail_auth(e: AuthError) -> None:
     """Print a structured, actionable credential error and exit 4."""
     print(json.dumps({"error": e.code, "message": e.message, "fix": e.fix}, indent=2), file=sys.stderr)
     raise SystemExit(4)
-
-
-def _call(fn, client, args, cfg: dict) -> None:
-    """Run a command, passing `cfg` only to the ones that take it."""
-    params = inspect.signature(fn).parameters
-    takes_cfg = "cfg" in params or any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values())
-    fn(client, args, **({"cfg": cfg} if takes_cfg else {}))
 
 
 def _fail_obsidian(e: ObsidianError) -> None:
@@ -492,11 +485,14 @@ def _main() -> None:
                 _err(f"Can't use the config folder {config_dir()}: {e}")
             return
         if args.command == "setup":
-            _call(health.cmd_setup, None, args, cfg)
+            health.cmd_setup(args, cfg)
             return
 
         client = make_client(args, cfg)
-        _call(DISPATCH[args.command], client, args, cfg)
+        if args.command == "whoami":  # reads the identity path from the settings
+            session.cmd_whoami(client, args, cfg)
+        else:
+            DISPATCH[args.command](client, args)
     except AuthError as e:
         _fail_auth(e)
     except ObsidianError as e:

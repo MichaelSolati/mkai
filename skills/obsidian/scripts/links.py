@@ -22,8 +22,9 @@ from collections.abc import Callable
 from pathlib import Path
 
 from .client import ObsidianClient, ObsidianError
+from .paths import normalize_path
 from .utils import (
-    append_related_link, iter_fenced, list_all_files, list_all_notes, normalize_path,
+    append_related_link, iter_fenced, list_all_files, list_all_notes,
     report_failed_backlinks, strip_md,
 )
 from .search import find_related

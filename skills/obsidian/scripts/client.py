@@ -1,4 +1,4 @@
-"""Obsidian Local REST API — config loader and HTTP client.
+"""Obsidian Local REST API — HTTP client.
 
 Stdlib only. Python 3.10+.
 """
@@ -161,11 +161,6 @@ class _PinnedHandler(urllib.request.HTTPSHandler):
 # ---------------------------------------------------------------------------
 # HTTP client
 # ---------------------------------------------------------------------------
-
-
-# Statuses behind ``ObsidianError.fatal``: offline (3), TLS pin mismatch (5), rejected key
-# (401, 403). Callers that swallow errors check ``.fatal``; this constant stays for tests.
-FATAL_STATUSES = (3, 5, 401, 403)
 
 
 class ObsidianClient:
@@ -420,24 +415,16 @@ class ObsidianClient:
         """POST /vault/{path} with text/markdown body."""
         self.request("POST", f"/vault/{path}", body=content, content_type="text/markdown")
 
-    def move_file(self, path: str, destination: str, allow_overwrite: bool = False) -> None:
+    def move_file(self, path: str, destination: str) -> None:
         """MOVE /vault/{path} with Destination header.
 
         Whether Obsidian also updates links itself isn't relied on: `links.rewrite_links` does it.
-
-        Headers: Destination: {destination}, optionally Allow-Overwrite: true
         """
-        hdrs: dict[str, str] = {"Destination": destination}
-        if allow_overwrite:
-            hdrs["Allow-Overwrite"] = "true"
-        self.request("MOVE", f"/vault/{path}", headers=hdrs)
+        self.request("MOVE", f"/vault/{path}", headers={"Destination": destination})
 
-    def delete_file(self, path: str, permanent: bool = False) -> None:
-        """DELETE /vault/{path}. permanent=True skips trash."""
-        hdrs: dict[str, str] = {}
-        if permanent:
-            hdrs["Permanent"] = "true"
-        self.request("DELETE", f"/vault/{path}", headers=hdrs or None)
+    def delete_file(self, path: str) -> None:
+        """DELETE /vault/{path}."""
+        self.request("DELETE", f"/vault/{path}")
 
     def list_folder(self, folder: str = "") -> list[str]:
         """GET /vault/{folder}/ — returns list of filenames (dirs end with /)."""

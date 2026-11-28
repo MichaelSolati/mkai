@@ -17,7 +17,8 @@ from pathlib import Path
 
 from .client import ObsidianClient, ObsidianError
 from .dql import to_jsonlogic
-from .utils import frontmatter_end, append_related_link, normalize_path, print_note, report_failed_backlinks, strip_md
+from .paths import normalize_path
+from .utils import frontmatter_end, append_related_link, print_note, report_failed_backlinks, strip_md
 
 
 # ---------------------------------------------------------------------------
