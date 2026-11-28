@@ -8,6 +8,7 @@ from __future__ import annotations
 import contextlib
 import io
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -655,6 +656,20 @@ def _():
 def link_health(vault: dict[str, str], top: int = 50) -> str:
     out, _err = capture(lambda: health.cmd_link_health(StubClient(vault), ns(top=top)))
     return out
+
+
+@test("link-health: --top limits each section, and the default is 10")
+def _():
+    vault = {f"o{n}.md": "t" for n in range(12)}
+    for top in (1, 2):
+        out = link_health(vault, top=top)
+        assert_eq(sum(1 for ln in out.splitlines() if re.fullmatch(r"  o\d+\.md", ln)), top, f"--top {top}")
+        assert_in(f"... and {12 - top} more", out)
+    with harness_full() as (run, seed):
+        seed(vault)
+        out = run("link-health").stdout
+        assert_eq(sum(1 for ln in out.splitlines() if re.fullmatch(r"  o\d+\.md", ln)), 10, "default")
+        assert_in("... and 2 more", out)
 
 
 @test("link-health: an escaped pipe in a table is not a broken link or an orphan")

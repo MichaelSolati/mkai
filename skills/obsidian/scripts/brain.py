@@ -19,7 +19,7 @@ from datetime import date
 
 from .client import BRAIN_TYPE_DIRS, ObsidianClient, ObsidianError
 from .paths import checked_segment, slugify
-from .utils import note_exists, one_line, resolve_content, strip_md, yaml_quote
+from .utils import one_line, resolve_content, strip_md, yaml_quote
 from . import index_manager
 
 # ---------------------------------------------------------------------------
@@ -88,13 +88,19 @@ def _brain_note_path(brain_type: str, title: str | None, scope: tuple[str, str, 
 
 def _unique_note_path(client, note_path: str) -> str:
     """Return *note_path*, or the first free ``-2``, ``-3``, ... variant. Never overwrites."""
-    candidate = note_path
-    stem = note_path[: -len(".md")]
+    folder, _, name = note_path.rpartition("/")
+    try:
+        taken = {f.casefold() for f in client.list_folder(folder)}  # a vault may ignore case, so compare without it
+    except ObsidianError as e:
+        if e.status != 404:  # a folder that doesn't exist yet has nothing in it
+            raise
+        taken = set()
+    candidate = name
     n = 2
-    while note_exists(client, candidate):
-        candidate = f"{stem}-{n}.md"
+    while candidate.casefold() in taken:
+        candidate = f"{name[: -len('.md')]}-{n}.md"
         n += 1
-    return candidate
+    return f"{folder}/{candidate}"
 
 
 def _is_index(path: str) -> bool:

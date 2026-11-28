@@ -233,7 +233,7 @@ def _():
         first = cli("brain", "decision", "--scope", "global", "--title", "Pick", "--content", "original")
         assert_eq(first.returncode, 0, first.stderr)
         path = next(w for w in first.stdout.split() if w.endswith(".md"))
-        rules.append(get_note(500))
+        rules.append(get_listing(500))
         r = cli("brain", "decision", "--scope", "global", "--title", "Pick", "--content", "second")
         assert r.returncode != 0, f"{r.stdout}{r.stderr}"
         assert_in("original", vault(path) or "")

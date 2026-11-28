@@ -119,6 +119,8 @@ def _():
             assert_eq(r.returncode, 5, r.stdout + r.stderr)
             assert_in("auth trust --reset", r.stderr)
             assert_not_in(KEY, r.stdout + r.stderr)
+            assert_eq(r.stderr.strip(), "Obsidian's TLS certificate does not match the pinned fingerprint. "
+                      "If you regenerated it, run: auth trust --reset")
         finally:
             srv.stop()
 

@@ -272,7 +272,7 @@ class ObsidianClient:
             raise ObsidianError(e.code, f"HTTP {e.code}: {raw_err[:500]}") from None
         except urllib.error.URLError as e:
             if isinstance(e.reason, PinMismatchError):
-                raise ObsidianError(5, str(e.reason)) from None
+                raise ObsidianError(5, e.reason.args[0]) from None  # SSLError.__str__ would print the args tuple
             raise ObsidianError(3, f"Cannot connect to Obsidian: {e.reason}") from None
         except TimeoutError:
             raise ObsidianError(
@@ -425,7 +425,7 @@ class ObsidianClient:
         # The server rejects "/vault//", so the vault root has no folder segment.
         result = self.request("GET", f"/vault/{folder}/" if folder else "/vault/")
         if isinstance(result, dict):
-            return result.get("files", [])
+            return result.get("files") or []
         return []
 
     # ------------------------------------------------------------------
