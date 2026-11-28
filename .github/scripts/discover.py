@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Print the CI test matrix: one entry per skill, operating system, and Python version.
+"""Print the CI test matrix: one entry per skill and operating system.
 
 A skill is tested when it has `tests/run.sh`. An optional `tests/ci.json` overrides the
-defaults: {"os": ["ubuntu-latest"], "python": ["3.13"]}. Stdlib only.
+operating systems: {"os": ["ubuntu-latest"]}. The Python version is not part of the matrix:
+the workflow sets it once. Stdlib only.
 
 With $GITHUB_OUTPUT set, the matrix is appended there as `matrix=<json>`; it is always printed.
 """
@@ -15,29 +16,22 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_OS = ["ubuntu-latest", "macos-latest", "windows-latest"]
-DEFAULT_PYTHON = ["3.10", "3.14"]  # the floor the skills promise, and the newest
 
 
-def _string_list(value: object, key: str, where: Path) -> list[str]:
-    if not isinstance(value, list) or not value or not all(isinstance(v, str) and v for v in value):
-        raise SystemExit(f"{where}: '{key}' must be a non-empty list of strings")
-    return value
-
-
-def skill_settings(skill_dir: Path) -> tuple[list[str], list[str]]:
+def skill_oses(skill_dir: Path) -> list[str]:
     config = skill_dir / "tests" / "ci.json"
     if not config.is_file():
-        return DEFAULT_OS, DEFAULT_PYTHON
+        return DEFAULT_OS
     try:
         data = json.loads(config.read_text(encoding="utf-8"))
     except ValueError as e:
         raise SystemExit(f"{config}: not valid JSON ({e})")
-    if not isinstance(data, dict) or set(data) - {"os", "python"}:
-        raise SystemExit(f"{config}: expected an object with only 'os' and 'python'")
-    return (
-        _string_list(data["os"], "os", config) if "os" in data else DEFAULT_OS,
-        _string_list(data["python"], "python", config) if "python" in data else DEFAULT_PYTHON,
-    )
+    if not isinstance(data, dict) or set(data) - {"os"}:
+        raise SystemExit(f"{config}: expected an object with only 'os'")
+    oses = data.get("os", DEFAULT_OS)
+    if not isinstance(oses, list) or not oses or not all(isinstance(o, str) and o for o in oses):
+        raise SystemExit(f"{config}: 'os' must be a non-empty list of strings")
+    return oses
 
 
 def build_matrix(root: Path = ROOT) -> dict[str, list[dict[str, str]]]:
@@ -45,8 +39,7 @@ def build_matrix(root: Path = ROOT) -> dict[str, list[dict[str, str]]]:
     for skill_dir in sorted((root / "skills").iterdir()):
         if not (skill_dir / "tests" / "run.sh").is_file():
             continue
-        oses, pythons = skill_settings(skill_dir)
-        include += [{"skill": skill_dir.name, "os": o, "python": p} for o in oses for p in pythons]
+        include += [{"skill": skill_dir.name, "os": o} for o in skill_oses(skill_dir)]
     return {"include": include}
 
 

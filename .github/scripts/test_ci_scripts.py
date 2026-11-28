@@ -42,27 +42,26 @@ class Discover(unittest.TestCase):
         skills = {e["skill"] for e in discover.build_matrix(self.root)["include"]}
         self.assertEqual(skills, {"code"})
 
-    def test_defaults_cross_every_os_with_every_python(self) -> None:
+    def test_defaults_give_one_entry_per_operating_system(self) -> None:
         make_skill(self.root, "code", run_sh=True)
         include = discover.build_matrix(self.root)["include"]
-        self.assertEqual(len(include), len(discover.DEFAULT_OS) * len(discover.DEFAULT_PYTHON))
-        self.assertIn({"skill": "code", "os": "windows-latest", "python": "3.10"}, include)
+        self.assertEqual(include, [{"skill": "code", "os": o} for o in discover.DEFAULT_OS])
 
-    def test_ci_json_overrides_one_axis_and_keeps_the_other_default(self) -> None:
+    def test_ci_json_overrides_the_operating_systems(self) -> None:
         make_skill(self.root, "code", run_sh=True, ci={"os": ["ubuntu-latest"]})
         include = discover.build_matrix(self.root)["include"]
-        self.assertEqual({e["os"] for e in include}, {"ubuntu-latest"})
-        self.assertEqual({e["python"] for e in include}, set(discover.DEFAULT_PYTHON))
+        self.assertEqual(include, [{"skill": "code", "os": "ubuntu-latest"}])
 
     def test_a_new_skill_joins_without_any_other_change(self) -> None:
         make_skill(self.root, "one", run_sh=True)
-        make_skill(self.root, "two", run_sh=True, ci={"python": ["3.12"]})
+        make_skill(self.root, "two", run_sh=True, ci={"os": ["macos-latest"]})
         include = discover.build_matrix(self.root)["include"]
         self.assertEqual({e["skill"] for e in include}, {"one", "two"})
-        self.assertEqual({e["python"] for e in include if e["skill"] == "two"}, {"3.12"})
+        self.assertEqual([e["os"] for e in include if e["skill"] == "two"], ["macos-latest"])
 
     def test_a_bad_ci_json_stops_the_run(self) -> None:
-        for bad in ({"os": []}, {"os": "ubuntu-latest"}, {"shell": ["bash"]}, ["os"]):
+        # CI tests on one Python version, so a "python" key is as unknown as any other.
+        for bad in ({"os": []}, {"os": "ubuntu-latest"}, {"python": ["3.12"]}, {"shell": ["bash"]}, ["os"]):
             with self.subTest(bad=bad):
                 root = Path(tempfile.mkdtemp(dir=self.root))
                 make_skill(root, "code", run_sh=True, ci=bad)

@@ -14,7 +14,7 @@ Each skill is a folder under `skills/`:
 
 - `SKILL.md` is required. Its frontmatter `name` must match the folder name, and `description` must be present and at most 1024 characters.
 - `tests/run.sh` is optional. If it exists, CI runs it and a non-zero exit fails the build. It reads the Python to use from the `PYTHON` environment variable.
-- `tests/ci.json` is optional. It overrides the default test matrix, for example `{"os": ["ubuntu-latest"], "python": ["3.13"]}`. Without it, CI runs Ubuntu, macOS, and Windows on Python 3.10 and 3.14.
+- `tests/ci.json` is optional. It overrides the operating systems, for example `{"os": ["ubuntu-latest"]}`. Without it, CI runs Ubuntu, macOS, and Windows. CI tests on Python 3.10 only, the oldest version the skills support.
 
 Every file in a skill's `references/` folder must be reachable from `SKILL.md`, directly or through another reference file.
 
