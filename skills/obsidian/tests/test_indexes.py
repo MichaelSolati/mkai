@@ -444,7 +444,7 @@ def _():
 def _():
     c = stub()
     c.fail[("PUT", "_meta/index.md")] = 5
-    err = quiet(lambda: folders.rebuild_index(c))
+    err = quiet(lambda: index_manager.rebuild_vault_index(c))
     assert_in("[obsidian] Index not updated", err)
     c2 = stub()
     c2.fail[("PUT", "_meta/index.md")] = 500

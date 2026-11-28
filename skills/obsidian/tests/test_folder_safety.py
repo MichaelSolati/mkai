@@ -9,7 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from helpers import FATAL_STATUSES, assert_eq, assert_in, assert_not_in
-from scripts import files, folders, index_manager
+from scripts import files, folders, index_manager, links
 from scripts.client import ObsidianClient, ObsidianError
 
 TESTS: list[tuple[str, ...]] = []
@@ -773,7 +773,7 @@ def _():
 def _():
     client = StubClient({"a/1.md": "one", "r.md": "[[a/1]]"})
     client.fail[("GET", "r.md")] = 500
-    _out, err, exc = _quiet(files._after_move, client, {"a/1.md": "b/1.md"})
+    _out, err, exc = _quiet(folders.fix_links_after_move, client, {"a/1.md": "b/1.md"})
     assert exc is None, exc
     assert_in("could not update links in: r.md", err)
 
@@ -1204,6 +1204,100 @@ def _():
     assert exc is None, exc
     assert_eq(client.vault["ref.md"], "[[src/a]] [[area/src/b]] [[src/c]]")
     assert_in("area/src/b.md", client.vault)
+
+
+# -- the vault map is refreshed after each command, and parsed options reach their branch --------------
+
+def _write_args(**kw):
+    return Namespace(path="notes/new.md", content="hi", content_file=None, first_content_flag=None,
+                     force=False, title=None, note_type="note", status="draft", **kw)
+
+
+for _cmd in ("cmd_write", "cmd_append", "cmd_init"):
+    @test(f"{_cmd[4:]}: a new note refreshes the vault index")
+    def _(_cmd=_cmd):
+        client = StubClient({"notes/index.md": "# N\n"})
+        _o, _e, exc = _quiet(getattr(files, _cmd), client, _write_args())
+        assert exc is None, exc
+        assert_in(("PUT", "_meta/index.md"), client.log)
+
+
+@test("append --force: adds to the note at the slugified path, and without it the command stops")
+def _():
+    client = StubClient({"notes/my-note.md": "old\n"})
+    args = _write_args()
+    args.path = "notes/My Note.md"
+    _o, _e, exc = _quiet(files.cmd_append, client, args)
+    assert isinstance(exc, SystemExit), exc
+    assert_eq(client.vault["notes/my-note.md"], "old\n")
+    args.force = True
+    _o, _e, exc = _quiet(files.cmd_append, client, args)
+    assert exc is None, exc
+    assert_eq(client.vault["notes/my-note.md"], "old\nhi")
+
+
+@test("init: --type and --status reach the frontmatter")
+def _():
+    client = StubClient({})
+    args = _write_args()
+    args.note_type, args.status = "decision", "active"
+    out, _e, exc = _quiet(files.cmd_init, client, args)
+    assert exc is None, exc
+    assert_in("(type: decision, status: active)", out)
+    assert_in("type: decision\n", client.vault["notes/new.md"])
+    assert_in("status: active\n", client.vault["notes/new.md"])
+
+
+@test("meta --set --show: prints the frontmatter after setting, and --set alone does not")
+def _():
+    client = StubClient({"a.md": "x"})
+    shown, _e, exc = _quiet(files.cmd_meta, client, Namespace(path="a.md", set=["k=v"], show=True))
+    assert exc is None, exc
+    assert_in("No frontmatter found in a.md", shown)
+    plain, _e, exc = _quiet(files.cmd_meta, client, Namespace(path="a.md", set=["k=v"], show=False))
+    assert exc is None, exc
+    assert_not_in("No frontmatter found", plain)
+
+
+@test("folder-create and folder-delete: refresh the vault index")
+def _():
+    client = StubClient({})
+    _o, _e, exc = _quiet(folders.cmd_folder_create, client, Namespace(path="area"))
+    assert exc is None, exc
+    assert_in(("PUT", "_meta/index.md"), client.log)
+    client = StubClient({"a/1.md": "one"})
+    _o, _e, exc = _quiet(folders.cmd_folder_delete, client, Namespace(path="a", force=True))
+    assert exc is None, exc
+    assert_in(("PUT", "_meta/index.md"), client.log)
+
+
+@test("fix_links_after_move: rewrites the links, then refreshes the vault index")
+def _():
+    client = StubClient({"b/1.md": "one", "r.md": "[[a/1]]"})
+    out, _e, exc = _quiet(folders.fix_links_after_move, client, {"a/1.md": "b/1.md"})
+    assert exc is None, exc
+    assert_eq(out, "Updated links in 1 note(s).\n")
+    assert_eq(client.vault["r.md"], "[[b/1]]")
+    assert_in(("PUT", "_meta/index.md"), client.log)
+
+
+@test("refresh-links: --top is passed to the search, and --dry-run writes nothing")
+def _():
+    seen = []
+    orig = links.find_related
+    links.find_related = lambda client, path, top: seen.append(top) or [("x.md", "")]
+    try:
+        client = StubClient({"a.md": "x"})
+        out, _e, exc = _quiet(links.cmd_refresh_links, client, Namespace(path="a.md", top=2, dry_run=True, bidirectional=False))
+        assert exc is None, exc
+        assert_eq(seen, [2])
+        assert_in("Would set related:", out)
+        assert not any(method == "PATCH" for method, _ in client.log), client.log
+        _o, _e, exc = _quiet(links.cmd_refresh_links, client, Namespace(path="a.md", top=2, dry_run=False, bidirectional=False))
+        assert exc is None, exc
+        assert any(method == "PATCH" for method, _ in client.log), client.log
+    finally:
+        links.find_related = orig
 
 
 if __name__ == "__main__":

@@ -46,10 +46,6 @@ def _failure_lines(headline: str, paths: list[str], retry: str = "") -> list[str
     return lines
 
 
-def rebuild_index(client: ObsidianClient) -> None:
-    """Refresh the vault index; a failure here never fails the command."""
-    index_manager.rebuild_vault_index(client)
-
 # ---------------------------------------------------------------------------
 # Shared helper: folder_relocate
 # ---------------------------------------------------------------------------
@@ -69,8 +65,7 @@ def folder_relocate(
     Links to the moved files are rewritten before the folder indexes are filled: a vault that
     does not rewrite links itself would otherwise leave each new entry twice.
 
-    Returns ``{"files": <moved count>, "failed": [<path>, ...], "moves": {old: new},
-    "old_folder": <old_folder without a trailing slash>, "changed": [<notes with links rewritten>],
+    Returns ``{"files": <moved count>, "failed": [<path>, ...], "changed": [<notes with links rewritten>],
     "failed_links": [<notes whose links could not be rewritten>]}``.
     Raises SystemExit if no files are found under old_folder, or if a target exists. A fatal
     error stops the run after it reports what moved; *verb* names the move in that report, and
@@ -123,8 +118,7 @@ def folder_relocate(
         _print_moved(client, verb, old_prefix, new_prefix, len(moves), failed)
         raise
     _index_moved(client, plan, moves)
-    return {"files": len(moves), "failed": failed, "moves": moves, "old_folder": old_prefix,
-            "changed": changed, "failed_links": failed_links}
+    return {"files": len(moves), "failed": failed, "changed": changed, "failed_links": failed_links}
 
 
 def _list_before_move(client: ObsidianClient, folder: str, context: str = "") -> list[str]:
@@ -188,7 +182,7 @@ def _report_interrupted(client: ObsidianClient, plan: dict[str, str], moves: dic
             linked = False
     _index_moved(client, plan, moves, stop_on_error=True)
     if linked:
-        rebuild_index(client)
+        index_manager.rebuild_vault_index(client)
 
 
 def remove_empty_folder(client: ObsidianClient, folder: str) -> None:
@@ -262,18 +256,17 @@ def leftover_hint(client: ObsidianClient, folder: str, *, pruned: bool = False) 
     return None
 
 
-def fix_links_after_move(client: ObsidianClient, moves: dict[str, str]) -> list[str]:
+def fix_links_after_move(client: ObsidianClient, moves: dict[str, str]) -> None:
     """Rewrite links to moved files, report the count, then refresh the vault index.
 
-    Returns the notes whose links could not be updated, each also named on stderr.
+    Notes whose links could not be updated are named on stderr.
     """
     changed, failed_links = links.rewrite_links(client, moves)
     if changed:
         print(f"Updated links in {len(changed)} note(s).")
     for path in failed_links:
         print(f"  [warn] could not update links in: {path}", file=sys.stderr)
-    rebuild_index(client)
-    return failed_links
+    index_manager.rebuild_vault_index(client)
 
 
 def _print_moved(client: ObsidianClient, verb: str, old_folder: str, new_folder: str, moved: int, failed: list[str]) -> None:
@@ -296,7 +289,7 @@ def _finish_relocate(client: ObsidianClient, result: dict, verb: str, old_folder
     if result["changed"]:
         print(f"Updated links in {len(result['changed'])} note(s).")
     failed_links = result["failed_links"]
-    rebuild_index(client)
+    index_manager.rebuild_vault_index(client)
 
     problems: list[str] = []
     if failed:
@@ -351,7 +344,7 @@ def cmd_folder_create(client: ObsidianClient, args) -> None:
     )
 
     # No index_add here: an index.md is never listed in its own folder's index.
-    rebuild_index(client)
+    index_manager.rebuild_vault_index(client)
 
     print(f"Created: {folder}/")
 
@@ -370,7 +363,7 @@ def cmd_folder_delete(client: ObsidianClient, args) -> None:
     args: path, force (bool)
     """
     folder = normalize_path(args.path, "folder").rstrip("/")
-    force = getattr(args, "force", False)
+    force = args.force
 
     all_files = list_all_files(client, folder, strict=True)
     if not all_files:
@@ -400,7 +393,7 @@ def cmd_folder_delete(client: ObsidianClient, args) -> None:
         # Only the files that are gone break a link.
         gone = [f for f in all_files if f not in failed]
         broken = links.find_linking_notes(client, gone) if gone else []
-    rebuild_index(client)
+    index_manager.rebuild_vault_index(client)
 
     print(f"Deleted: {folder}/ ({deleted} file(s))")
     if broken:

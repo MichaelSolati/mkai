@@ -28,11 +28,6 @@ from . import folders, index_manager, links
 # Internal helpers
 # ---------------------------------------------------------------------------
 
-def _is_new_file(client: ObsidianClient, path: str) -> bool:
-    """Return True if path does not yet exist in the vault."""
-    return not note_exists(client, path)
-
-
 def _creation_path(client: ObsidianClient, raw: str, *, force: bool = False) -> tuple[str, bool]:
     """Resolve the path for a note that write, append, or init is about to create.
 
@@ -43,7 +38,7 @@ def _creation_path(client: ObsidianClient, raw: str, *, force: bool = False) -> 
     """
     typed = normalize_path(raw, "note", notify=False)
     path = resolve_new_path(client, typed, original=raw)  # one notice for the whole change
-    exists = not _is_new_file(client, path)
+    exists = note_exists(client, path)
     if exists and path != typed and not force:
         raise SystemExit(
             f"{typed!r} would write to {path}, which already exists.\n"
@@ -59,7 +54,7 @@ def _index_new_note(client: ObsidianClient, path: str) -> None:
     Failures never fail the command. Offline, TLS pin and key errors print one stderr warning.
     """
     index_manager.best_effort(index_manager.index_add, client, path)
-    folders.rebuild_index(client)
+    index_manager.rebuild_vault_index(client)
 
 
 def _parse_meta_value(val: str):
@@ -96,10 +91,10 @@ def cmd_read(
     if args.map:
         result = client.read_document_map(normalize_path(args.path, "note"))
         print(json.dumps(result, indent=2))
-    elif getattr(args, "heading", None):
+    elif args.heading:
         result = client.read_subpart(normalize_path(args.path, "note"), "heading", args.heading)
         print_note(result)
-    elif getattr(args, "frontmatter", None):
+    elif args.frontmatter:
         result = client.read_subpart(normalize_path(args.path, "note"), "frontmatter", args.frontmatter)
         # frontmatter field returns a plain value — print as JSON
         print(json.dumps(result, indent=2, default=str))
@@ -118,7 +113,7 @@ def cmd_write(
 ) -> None:
     """Create a note, or update one at the exact path you give. Slug collisions need --force."""
     content = resolve_content(args)
-    path, exists = _creation_path(client, args.path, force=getattr(args, "force", False))
+    path, exists = _creation_path(client, args.path, force=args.force)
 
     client.request("PUT", f"/vault/{path}", body=content, content_type="text/markdown")
     print(f"Written: {path}")
@@ -137,7 +132,7 @@ def cmd_append(
 ) -> None:
     """Append content to a note."""
     content = resolve_content(args)
-    path, exists = _creation_path(client, args.path, force=getattr(args, "force", False))
+    path, exists = _creation_path(client, args.path, force=args.force)
 
     client.request("POST", f"/vault/{path}", body=content, content_type="text/markdown")
     print(f"Appended to: {path}")
@@ -193,7 +188,7 @@ def cmd_delete(
 ) -> None:
     """Delete a note; report backlinks but do not auto-fix them."""
     path = normalize_path(args.path, "note")
-    dry_run = getattr(args, "dry_run", False)
+    dry_run = args.dry_run
 
     # The command drops the note's own folder-index entry, so that is not one to review.
     backlinks_found = [
@@ -214,8 +209,8 @@ def cmd_delete(
     print(f"Deleted: {path}")
 
     index_manager.best_effort(index_manager.index_remove, client, path)
-    _report_leftover_folder(client, path, getattr(args, "prune", False))
-    folders.rebuild_index(client)
+    _report_leftover_folder(client, path, args.prune)
+    index_manager.rebuild_vault_index(client)
 
 
 # ---------------------------------------------------------------------------
@@ -230,7 +225,7 @@ def _ensure_free(client: ObsidianClient, new_path: str, old_path: str) -> None:
         # On a case-insensitive vault this is the same file, so only an exact listed name is a clash.
         taken = name_is_listed(client, new_path)
     else:
-        taken = not _is_new_file(client, new_path)
+        taken = note_exists(client, new_path)
     if taken:
         raise SystemExit(f"{new_path} already exists. Pick a different name, or delete it first.")
 
@@ -257,11 +252,6 @@ def _report_leftover_folder(client: ObsidianClient, note_path: str, prune: bool)
         if isinstance(e, ObsidianError) and e.fatal:
             raise
         # a hint or a prune that failed for any other reason is not worth failing the command
-
-
-def _after_move(client: ObsidianClient, moves: dict[str, str]) -> None:
-    """Fix links to moved notes, then refresh the indexes, and report what changed."""
-    folders.fix_links_after_move(client, moves)
 
 
 # ---------------------------------------------------------------------------
@@ -300,7 +290,7 @@ def cmd_rename(
     index_manager.best_effort(index_manager.index_update_entry, client, old_path, new_path)
 
     print(f"Renamed: {old_path} → {new_path}")
-    _after_move(client, {old_path: new_path})
+    folders.fix_links_after_move(client, {old_path: new_path})
 
 
 # ---------------------------------------------------------------------------
@@ -320,7 +310,7 @@ def cmd_move(
     to_folder = resolve_destination_folder(client, args.to)
     new_path = join_path(to_folder, Path(old_path).name)
     _ensure_free(client, new_path, old_path)
-    if _is_new_file(client, old_path):
+    if not note_exists(client, old_path):
         raise SystemExit(f"{old_path} not found.")
 
     # Obsidian rewrites links as it moves, including the entry in the old folder's index,
@@ -334,8 +324,8 @@ def cmd_move(
     index_manager.best_effort(index_manager.index_add, client, new_path)
 
     print(f"Moved: {old_path} → {new_path}")
-    _report_leftover_folder(client, old_path, getattr(args, "prune", False))
-    _after_move(client, {old_path: new_path})
+    _report_leftover_folder(client, old_path, args.prune)
+    folders.fix_links_after_move(client, {old_path: new_path})
 
 
 # ---------------------------------------------------------------------------
@@ -347,7 +337,7 @@ def cmd_list(
     args,
 ) -> None:
     """List files in the vault root or a sub-folder."""
-    if getattr(args, "folder", None):
+    if args.folder:
         folder = normalize_path(args.folder, "folder")
         api_path = f"/vault/{folder}"
     else:
@@ -356,7 +346,7 @@ def cmd_list(
     try:
         result = client.request("GET", api_path)
     except ObsidianError as e:
-        if e.status == 404 and getattr(args, "folder", None):
+        if e.status == 404 and args.folder:
             raise SystemExit(f"Folder not found: {args.folder.strip('/')}/") from None
         raise
     if isinstance(result, dict) and "files" in result:
@@ -381,7 +371,7 @@ def cmd_init(
     Content body comes from --content / --file (optional).
     """
     today = date.today().isoformat()
-    force = getattr(args, "force", False)
+    force = args.force
     path, exists = _creation_path(client, args.path, force=force)
     if exists and not force:
         raise SystemExit(
@@ -390,10 +380,10 @@ def cmd_init(
         )
 
     # Derive title from filename when not supplied
-    title = one_line(getattr(args, "title", None) or "") or index_manager.title_from_path(path)
+    title = one_line(args.title or "") or index_manager.title_from_path(path)
 
-    doc_type = getattr(args, "note_type", "note") or "note"
-    status = getattr(args, "status", "draft") or "draft"
+    doc_type = args.note_type
+    status = args.status
 
     fm_lines = [
         "---",
@@ -434,8 +424,8 @@ def cmd_meta(
     """
     path = normalize_path(args.path, "note")
 
-    if getattr(args, "set", None):
-        for kv in (args.set or []):
+    if args.set:
+        for kv in args.set:
             if "=" not in kv:
                 print(f"Skipping invalid --set value: {kv!r}", file=sys.stderr)
                 continue
@@ -451,7 +441,7 @@ def cmd_meta(
         print(f"Set updated={str(date.today())!r}")
         print(f"\nUpdated: {path}")
 
-    if getattr(args, "show", False) or not getattr(args, "set", None):
+    if args.show or not args.set:
         note = client.request(
             "GET", f"/vault/{path}",
             accept="application/vnd.olrapi.note+json",

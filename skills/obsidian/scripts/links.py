@@ -6,7 +6,6 @@ Commands exported (registered in obsidian.py DISPATCH):
 Shared helper (used by files.py, folders.py and sections.py):
   rewrite_links(client, moves) -> (changed, failed)
   rewrite_heading_links(client, path, old, new) -> (changed, failed)
-  rewrite_text(text, links, note)   -> text with links rewritten (links is a _LinkMap)
   find_linking_notes(client, paths) -> notes that link to any of paths
   find_link_lines(client, paths)    -> (note, line_no, text) for each line that links to them
   WIKILINK_RE, MDLINK_RE, outside_code_spans(line) -- link scanning shared with health.py
@@ -422,7 +421,7 @@ def cmd_add_link(client: ObsidianClient, args) -> None:
         raise SystemExit(f"Could not add the link to {vault_path}")
     print(f"Linked: {vault_path} → [[{strip_md(target)}]]")
 
-    if getattr(args, "bidirectional", False):
+    if args.bidirectional:
         if not append_related_link(client, target, vault_path):
             raise SystemExit(f"Could not add the link to {target}")
         print(f"Linked: {target} → [[{strip_md(vault_path)}]]")
@@ -446,7 +445,7 @@ def cmd_refresh_links(client: ObsidianClient, args) -> None:
       dry_run        -- if True, print what would change without writing
     """
     vault_path = normalize_path(args.path, "note")
-    top = getattr(args, "top", 5) or 5
+    top = args.top
 
     related = find_related(client, vault_path, top=top)
     new_links = [
@@ -454,7 +453,7 @@ def cmd_refresh_links(client: ObsidianClient, args) -> None:
         for fname, _snippet in related
     ]
 
-    if getattr(args, "dry_run", False):
+    if args.dry_run:
         print(f"Would set related: on {vault_path}:")
         for link in new_links:
             print(f"  {link}")
@@ -469,7 +468,7 @@ def cmd_refresh_links(client: ObsidianClient, args) -> None:
 
     print(f"Updated related: on {vault_path} ({len(new_links)} links)")
 
-    if getattr(args, "bidirectional", False):
+    if args.bidirectional:
         failed: list[str] = []
         for fname, _snippet in related:
             if append_related_link(client, fname, vault_path):

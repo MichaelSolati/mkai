@@ -3,8 +3,8 @@
 Manages per-folder index.md files (parent-folder layer) and the vault-wide
 _meta/index.md map (vault-map layer).
 
-Imported by files.py, brain.py, folders.py.  NOT a top-level command module
-in itself — but also exposes cmd_index_update() for registration in DISPATCH.
+Used by files.py, folders.py and brain.py.  Also holds
+cmd_index_update(), the index-update command that obsidian.py registers in DISPATCH.
 
 Stdlib only.  Python 3.10+.
 """
@@ -21,7 +21,7 @@ from .client import BRAIN_TYPE_DIRS, ObsidianClient, ObsidianError
 from .utils import frontmatter_end, iter_headings, load_skill_ignore, matches_skill_ignore, read_raw, strip_md
 
 # ---------------------------------------------------------------------------
-# Public: should_auto_index
+# Public: should_auto_index, warn_swallowed, best_effort
 # ---------------------------------------------------------------------------
 
 
@@ -316,7 +316,7 @@ def index_update_entry(
 
 
 # ---------------------------------------------------------------------------
-# Internal: build_vault_index_content
+# Internal: the vault map builder
 # ---------------------------------------------------------------------------
 
 
@@ -413,9 +413,8 @@ def _build_vault_index_content(client: ObsidianClient, *, seed: bool = True) -> 
 def rebuild_vault_index(client: ObsidianClient) -> None:
     """Write (or overwrite) ``_meta/index.md`` with the current vault map.
 
-    This is a best-effort operation: the entire function is wrapped in a
-    ``try/except Exception`` so it never breaks the primary operation that
-    called it. Offline, TLS pin and key errors print one stderr warning.
+    Best effort, through :func:`best_effort`: it never breaks the operation that called it.
+    Offline, TLS pin and key errors print one stderr warning.
     """
     best_effort(lambda: client.write_file("_meta/index.md", _build_vault_index_content(client)))
 
@@ -433,7 +432,7 @@ def cmd_index_update(client: ObsidianClient, args) -> None:
     args.dry_run : bool
         When True, print the would-be content to stdout instead of writing.
     """
-    dry_run: bool = getattr(args, "dry_run", False)
+    dry_run: bool = args.dry_run
 
     content = _build_vault_index_content(client, seed=not dry_run)
 
