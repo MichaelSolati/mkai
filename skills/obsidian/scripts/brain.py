@@ -68,9 +68,9 @@ def normalize_brain_scope(scope: str) -> tuple[str, str, str]:
     return ("repo", scope, "")
 
 
-def _brain_note_path(brain_type: str, title: str | None, scope: str | tuple[str, str, str]) -> str:
-    """Return the vault path for a brain entry. *scope* is the ``--scope`` text or its parsed form."""
-    kind, repo, branch = normalize_brain_scope(scope) if isinstance(scope, str) else scope
+def _brain_note_path(brain_type: str, title: str | None, scope: tuple[str, str, str]) -> str:
+    """Return the vault path for a brain entry. *scope* is the parsed ``(kind, repo, branch)``."""
+    kind, repo, branch = scope
     if title and title.strip():
         checked_segment(title)  # stops on a title like 日本語, which has nothing to slugify
         slug = slugify(title, max_len=50)
@@ -174,7 +174,7 @@ def cmd_brain(
     # Resolve content (optional for brain entries)
     content = resolve_content(args, required=False) or ""
 
-    # Derive note and index paths
+    # Derive the note path
     kind, repo, branch = normalize_brain_scope(scope)
     note_path = _brain_note_path(brain_type, title, (kind, repo, branch))
     note_path = _unique_note_path(client, note_path)

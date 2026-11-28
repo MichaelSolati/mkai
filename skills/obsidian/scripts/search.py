@@ -22,17 +22,6 @@ from .utils import frontmatter_end, append_related_link, print_note, report_fail
 
 
 # ---------------------------------------------------------------------------
-# simple_search — public helper (no command calls it; the tests do)
-# ---------------------------------------------------------------------------
-
-def simple_search(client, query: str, context_length: int = 100) -> list[dict]:
-    """POST /search/simple/ — returns list of result dicts."""
-    qs = urllib.parse.urlencode({"query": query, "contextLength": context_length})
-    result = client.request_or("POST", f"/search/simple/?{qs}", default=[])
-    return result if isinstance(result, list) else []
-
-
-# ---------------------------------------------------------------------------
 # JsonLogic helpers (lifted from obsidian.py)
 # ---------------------------------------------------------------------------
 

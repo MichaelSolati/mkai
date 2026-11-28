@@ -470,7 +470,6 @@ def _():
     assert_eq(search.MAX_TAG_QUERIES, 5)
     assert_eq(got[0][0], "x.md")
     # a later, lower score must not overwrite the earlier higher one
-    seen = {}
     class Rec2(Sim):
         def request(self, method, path, **kw):
             if path.startswith("/search/simple/"):
@@ -563,6 +562,24 @@ def _():
         c = Sim({"identity/me.md": {}})
         c.fail = only(status, "GET /vault/identity/me.md")
         assert_eq(raises(lambda: session.cmd_whoami(c, ns(), cfg={})).status, status)
+
+
+@test("periodic: a 404 prints the hint on stderr and exits 1; another status propagates")
+def _():
+    c = Sim()
+    err = raises(lambda: session.cmd_periodic(c, ns(period="daily")), SystemExit)
+    assert_eq(err.code, 1)
+    out, err = io.StringIO(), io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            session.cmd_periodic(c, ns(period="daily"))
+    except SystemExit:
+        pass
+    assert_eq(out.getvalue(), "")
+    assert_eq(err.getvalue(), "Periodic note not found. The /periodic/ endpoint may not be available "
+              "in your plugin version. Try: obsidian commands --exec <periodic-notes-id>\n")
+    c.fail = only(500, "GET /periodic/")
+    assert_eq(raises(lambda: session.cmd_periodic(c, ns(period="daily"))).status, 500)
 
 
 @test("whoami: the CLI reads identity_path from the settings")

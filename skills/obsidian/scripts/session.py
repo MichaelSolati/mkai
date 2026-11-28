@@ -1,4 +1,4 @@
-"""session.py — Session, periodic, commands, and open operations.
+"""session.py — Active note, identity, periodic note, commands, and open operations.
 
 Commands exported (registered in obsidian.py; whoami is called there with the settings):
   active, whoami, periodic, commands, open
@@ -45,7 +45,10 @@ def cmd_whoami(
     args,
     cfg: dict,
 ) -> None:
-    """Print the identity note's frontmatter (default ``identity/me.md``)."""
+    """Print the identity note's frontmatter (default ``identity/me.md``).
+
+    A missing note is not an error: print a hint on stdout and exit 0.
+    """
     id_path = get_identity_path(cfg)
     try:
         note = client.request(
@@ -81,6 +84,8 @@ def cmd_periodic(
                   When provided the request goes to
                   ``/periodic/{period}/{year}/{month}/{day}/``;
                   otherwise to ``/periodic/{period}/``.
+
+    A 404 prints a hint on stderr and exits 1.
     """
     period: str = args.period
 
@@ -103,8 +108,8 @@ def cmd_periodic(
         print_note(result)
     except ObsidianError as e:
         if e.status == 404:
-            print(f"Periodic note not found. The /periodic/ endpoint may not be available "
-                  f"in your plugin version. Try: obsidian commands --exec <periodic-notes-id>",
+            print("Periodic note not found. The /periodic/ endpoint may not be available "
+                  "in your plugin version. Try: obsidian commands --exec <periodic-notes-id>",
                   file=sys.stderr)
             raise SystemExit(1)
         raise

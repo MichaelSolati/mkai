@@ -24,7 +24,6 @@ from mock_server import QuickHTTPServer
 from test_tls_pin import TlsServer, make_cert
 from scripts import auth, settings, utils
 from scripts.client import ObsidianClient, ObsidianError, validate_url
-from scripts.search import simple_search
 
 TESTS: list[tuple[str, ...]] = []
 KEY = "hardening-key-1234567890abcdef"
@@ -113,7 +112,7 @@ def _():
             assert_eq(c.request_or("GET", "/vault/", default="dflt"), "dflt")
 
 
-@test("a pinned-certificate mismatch is not swallowed by list_all_notes, read_raw or search")
+@test("a pinned-certificate mismatch is not swallowed by list_all_notes or read_raw")
 def _():
     with tempfile.TemporaryDirectory() as t:
         cert, key, _fp = make_cert(Path(t), "a")
@@ -122,7 +121,6 @@ def _():
             c = ObsidianClient(f"https://127.0.0.1:{srv.port}", KEY, fingerprint="0" * 64)
             raises(lambda: utils.list_all_notes(c), 5)
             raises(lambda: utils.read_raw(c, "a.md"), 5)
-            raises(lambda: simple_search(c, "x"), 5)
         finally:
             srv.stop()
 
