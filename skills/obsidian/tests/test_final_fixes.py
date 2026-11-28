@@ -66,7 +66,7 @@ class _Proxy(BaseHTTPRequestHandler):
         self.wfile.write(data)
         conn.close()
 
-    do_GET = do_PUT = do_POST = do_PATCH = do_DELETE = do_MOVE = do_COPY = _go
+    do_GET = do_PUT = do_POST = do_PATCH = do_DELETE = do_MOVE = _go
 
     def log_message(self, *_):
         pass
@@ -119,7 +119,6 @@ def on(method: str, needle: str, status):
     return lambda m, p: status if m == method and needle in p else None
 
 
-EXIT_FOR = {3: 3, 401: 4, 403: 4}
 FATAL_RULES = (("drop", 3), (401, 4), (403, 4))
 
 

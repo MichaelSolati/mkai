@@ -335,9 +335,6 @@ def _():
     with fake(_ok) as (other, _c):
         target = f"http://127.0.0.1:{other.server_address[1]}/y"
 
-        def redirect(_m, _p):
-            return 302, b""
-
         class H(BaseHTTPRequestHandler):
             def do_GET(self):
                 self.send_response(302)

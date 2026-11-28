@@ -255,21 +255,6 @@ class _Handler(BaseHTTPRequestHandler):
         if p == "/":
             return self._send_json(200, {"versions": {"self": "3.0.0", "obsidian": "1.8.0"}})
 
-        # Tag listing
-        if p == "/tags/":
-            return self._send_json(200, {"tags": [{"name": "test", "count": 1}]})
-
-        # Commands listing
-        if p == "/commands/":
-            return self._send_json(200, {"commands": [{"id": "cmd:test", "name": "Test"}]})
-
-        # Active note
-        if p == "/active/":
-            return self._send_json(200, {
-                "path": "Active/note.md", "content": "# Active",
-                "frontmatter": {}, "tags": [],
-            })
-
         # Search endpoints
         if p.startswith("/search/"):
             raw_body = self._read_body()
@@ -311,8 +296,6 @@ class _Handler(BaseHTTPRequestHandler):
                         for vpath, vcontent in self.vault.items()
                         if query_param and query_param in vcontent.lower()
                     ]
-                    if not results and not query_param:
-                        results = [{"filename": "Projects/test/decisions.md", "score": 1.0, "matches": []}]
 
             return self._send_json(200, results)
 
@@ -439,7 +422,7 @@ class _Handler(BaseHTTPRequestHandler):
                     self.vault[vault_path] = new
                 return self._send_json(200, {"ok": True})
 
-            if self.command in ("MOVE", "COPY"):
+            if self.command == "MOVE":
                 import urllib.parse as _up
                 dest = _up.unquote(self.headers.get("Destination", ""))
                 if not dest:
@@ -447,19 +430,18 @@ class _Handler(BaseHTTPRequestHandler):
                 with self.lock:
                     if vault_path not in self.vault:
                         return self._send_json(404, {"error": f"Not found: {vault_path}"})
-                    if self.command == "MOVE" and _Handler.config.get("case_insensitive") and any(
+                    if _Handler.config.get("case_insensitive") and any(
                         k.lower() == dest.lower() for k in self.vault
                     ):
                         # Obsidian refuses a rename onto an existing name, itself in another case included.
                         return self._send_json(409, {"message": "Destination file already exists!", "errorCode": 40900})
                     content = self.vault[vault_path]
                     self.vault[dest] = content
-                    if self.command == "MOVE" and _Handler.config.get("auto_update_links", True):
+                    if _Handler.config.get("auto_update_links", True):
                         self._update_links_like_obsidian(vault_path, dest)
                     self.deleted.discard(dest)
-                    if self.command == "MOVE":
-                        self.vault.pop(vault_path, None)
-                        self.deleted.add(vault_path)
+                    self.vault.pop(vault_path, None)
+                    self.deleted.add(vault_path)
                 return self._send_json(204, {})
 
             if self.command == "DELETE":
@@ -481,12 +463,6 @@ class _Handler(BaseHTTPRequestHandler):
             self._read_body()
             return self._send_json(200, {"ok": True})
 
-        # Periodic notes
-        if p.startswith("/periodic/"):
-            return self._send_json(200, {
-                "path": "Daily/2026-06-01.md", "content": "", "frontmatter": {}, "tags": [],
-            })
-
         self._send_json(404, {"error": f"Not found: {p}"})
 
     def do_GET(self): self._dispatch()
@@ -495,7 +471,6 @@ class _Handler(BaseHTTPRequestHandler):
     def do_PATCH(self): self._dispatch()
     def do_DELETE(self): self._dispatch()
     def do_MOVE(self): self._dispatch()
-    def do_COPY(self): self._dispatch()
 
     def log_message(self, *_): pass  # silence default server logging
 

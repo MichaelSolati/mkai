@@ -48,7 +48,7 @@ def _():
 def _():
     with harness_full() as (run, seed):
         seed({"notes/my-note.md": "ORIGINAL"})
-        r = run("write", "notes/my-note.md", "--content", "UPDATED")
+        run("write", "notes/my-note.md", "--content", "UPDATED")
         assert_in("UPDATED", body(run, "notes/my-note.md"))
 
 

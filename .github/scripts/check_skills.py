@@ -89,7 +89,7 @@ def check_skill(skill_dir: Path) -> list[str]:
 
 
 def check_all(root: Path = ROOT) -> list[str]:
-    skills = sorted(p for p in (root / "skills").iterdir() if p.is_dir())
+    skills = sorted(p for p in (root / "skills").iterdir() if p.is_dir() and not p.name.startswith("."))
     if not skills:
         return ["skills/: no skills found"]
     return [problem for skill in skills for problem in check_skill(skill)]

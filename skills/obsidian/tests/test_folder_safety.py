@@ -402,13 +402,6 @@ def _quiet(fn, *args):
     return out.getvalue(), err.getvalue(), exc
 
 
-def _exit_text(fn, *args) -> str:
-    out, err, exc = _quiet(fn, *args)
-    assert isinstance(exc, SystemExit), f"expected SystemExit, got {exc!r}"
-    assert isinstance(exc.code, str) or exc.code == 1, f"exit code {exc.code!r}"
-    return str(exc.code) + err
-
-
 def _rename(client, path="a", to="b"):
     return _quiet(folders.cmd_folder_rename, client, Namespace(path=path, to=to))
 

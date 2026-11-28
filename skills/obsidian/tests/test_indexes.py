@@ -671,7 +671,7 @@ def _():
     assert_eq(c.vault["notes/index.md"], "# Notes\n\n- [[notes/a|Line1 Line2 - x]]\n")
 
 
-def _fatal_after(c, method: str, after_path: str | None = None, spare_listings: bool = False):
+def _fatal_after(c, method: str, spare_listings: bool = False):
     """Make every request fail with 401 once *method* has been seen (folder listings too, unless *spare_listings*)."""
     orig = c.request
     state = {"hit": False}

@@ -137,7 +137,7 @@ def _():
 @test("auth set keeps other lines in .env and replaces an existing key")
 def _():
     with tempfile.TemporaryDirectory() as d:
-        write_cred(d, ".env", f"FOO=bar\nOBSIDIAN_API_KEY=old-key-0000\n")
+        write_cred(d, ".env", "FOO=bar\nOBSIDIAN_API_KEY=old-key-0000\n")
         r = cli(d, "auth", "set", stdin=KEY + "\n")
         assert_eq(r.returncode, 0, r.stderr)
         text = (Path(d) / ".env").read_text()

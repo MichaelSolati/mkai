@@ -24,21 +24,6 @@ def test(name: str):
     return _wrap
 
 
-def _normalized_to(stderr: str) -> str | None:
-    """Extract the normalised path from a normalisation warning on stderr."""
-    for line in stderr.splitlines():
-        if "[obsidian] normalized path:" in line:
-            # Format: [obsidian] normalized path: 'X' → 'Y' (reason)
-            arrow_idx = line.index("→")
-            right = line[arrow_idx + 1:].strip()
-            # right looks like: 'Y' (reason)
-            if right.startswith("'") or right.startswith('"'):
-                q = right[0]
-                end = right.index(q, 1)
-                return right[1:end]
-    return None
-
-
 # ---------------------------------------------------------------------------
 # Tests
 # ---------------------------------------------------------------------------

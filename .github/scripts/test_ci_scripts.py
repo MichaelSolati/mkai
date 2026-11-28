@@ -125,6 +125,11 @@ class CheckSkills(unittest.TestCase):
         (self.root / "skills" / "empty-dir").mkdir(parents=True)
         self.assertTrue(any("SKILL.md is missing" in p for p in self.problems()))
 
+    def test_a_hidden_folder_is_not_a_skill(self) -> None:
+        (self.root / "skills" / ".ruff_cache").mkdir(parents=True)
+        make_skill(self.root, "good")
+        self.assertEqual(self.problems(), [])
+
     def test_the_repo_itself_is_clean(self) -> None:
         self.assertEqual(check_skills.check_all(), [])
 

@@ -30,7 +30,7 @@ def test(name: str):
     return _wrap
 
 
-def raises(status_set, fn):
+def raises(fn):
     """Call *fn* and return the ObsidianError it raises."""
     try:
         fn()
@@ -57,7 +57,7 @@ def _():
     for status in FATAL_STATUSES:
         client = StubClient({"b/x.md": "x", "n.md": "[[a/x]]"})
         client.fail[("PUT", "n.md")] = status
-        e = raises(None, lambda: links.rewrite_links(client, {"a/x.md": "b/x.md"}))
+        e = raises(lambda: links.rewrite_links(client, {"a/x.md": "b/x.md"}))
         assert_eq(e.status, status)
 
 
@@ -175,7 +175,7 @@ def _():
         for key in (("GET", ""), ("GET", "n.md")):
             client = StubClient({"a.md": "t", "n.md": "[[a]]"})
             client.fail[key] = status
-            e = raises(None, lambda: links.find_link_lines(client, ["a.md"]))
+            e = raises(lambda: links.find_link_lines(client, ["a.md"]))
             assert_eq(e.status, status)
 
 
@@ -212,7 +212,7 @@ def _():
     for status in FATAL_STATUSES:
         client = StubClient({"a/t.md": "t", "n.md": "[[a/t]]"})
         client.fail[("GET", "")] = status
-        e = raises(None, lambda: files.cmd_delete(client, Namespace(path="a/t.md", dry_run=False)))
+        e = raises(lambda: files.cmd_delete(client, Namespace(path="a/t.md", dry_run=False)))
         assert_eq(e.status, status)
         assert_in("a/t.md", client.vault)
 
@@ -375,7 +375,7 @@ def _():
         client.fail[("PATCH", "a.md")] = status
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
-            e = raises(None, lambda: links.cmd_add_link(client, Namespace(path="a.md", to="b.md", bidirectional=False)))
+            e = raises(lambda: links.cmd_add_link(client, Namespace(path="a.md", to="b.md", bidirectional=False)))
         assert_eq(e.status, status)
         assert_not_in("Linked", buf.getvalue())
 
@@ -429,7 +429,7 @@ def _():
         client.fail[("PATCH", "b.md")] = status
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
-            e = raises(None, lambda: links.cmd_add_link(client, Namespace(path="a.md", to="b.md", bidirectional=True)))
+            e = raises(lambda: links.cmd_add_link(client, Namespace(path="a.md", to="b.md", bidirectional=True)))
         assert_eq(e.status, status)
         assert_eq(buf.getvalue(), "Linked: a.md → [[b]]\n")
 
@@ -817,7 +817,7 @@ def _():
     for status in FATAL_STATUSES:
         client = StubClient({"n.md": DOC, "m.md": "[[n#B]]\n"})
         client.fail[("PUT", "m.md")] = status
-        e = raises(None, lambda: sections.cmd_section_rename(client, ns(from_heading="B", to_heading="Z")))
+        e = raises(lambda: sections.cmd_section_rename(client, ns(from_heading="B", to_heading="Z")))
         assert_eq(e.status, status)
 
 
@@ -850,7 +850,7 @@ def _():
     assert_in("  - notes/index.md", backlinks_out(client))
     client = StubClient({"notes/target.md": "x"})
     client.fail[("GET", "")] = 3
-    assert_eq(raises(None, lambda: backlinks_out(client)).status, 3)
+    assert_eq(raises(lambda: backlinks_out(client)).status, 3)
 
 
 # -- Batch B: a moved note's own relative Markdown links (B-8) -----------------

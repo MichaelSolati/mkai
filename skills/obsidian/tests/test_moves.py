@@ -2,12 +2,21 @@
 """rename, move, and the folder commands: new names are slugified and links are fixed."""
 from __future__ import annotations
 
+import json
 import sys
+import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import helpers
 from helpers import assert_eq, assert_in, assert_not_in
+
+
+def _requests(port: int, clear: bool = False) -> list[list[str]]:
+    req = urllib.request.Request(f"http://127.0.0.1:{port}/__test__/requests", method="DELETE" if clear else "GET")
+    with urllib.request.urlopen(req) as r:
+        return json.loads(r.read())["requests"]
+
 
 TESTS: list[tuple[str, ...]] = []
 
@@ -188,11 +197,13 @@ def _():
 
 @test("commands --exec: only plain command ids are accepted")
 def _():
-    with harness_full() as (run, _seed):
-        r = run("commands", "--exec", "editor:toggle-bold", expect_ok=False)
-        assert_not_in("Invalid command id", r.stderr)  # the mock has no /commands/, so a 404 is fine
+    with helpers.harness_with_port() as (run, _seed, port):
+        _requests(port, clear=True)
+        run("commands", "--exec", "editor:toggle-bold", expect_ok=False)  # the mock has no such route and answers 404
+        # Requests are logged before routing, so the 404 is there; the last one is the command POST.
+        assert_eq(_requests(port)[-1], ["POST", "/commands/editor%3Atoggle-bold/"])
         for bad in ("../vault/x", "a/b", "a b", "x?y"):
-            assert run("commands", "--exec", bad, expect_ok=False).returncode != 0, bad
+            assert_in("Invalid command id", run("commands", "--exec", bad, expect_ok=False).stderr, bad)
 
 
 @test("brain and init: newlines in titles and tags can't break the frontmatter")

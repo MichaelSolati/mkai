@@ -2,11 +2,14 @@
 """Shared test infrastructure for obsidian skill tests.
 
 Provides:
-  - harness()      — context manager that starts the mock server and yields
-                     a run() callable for invoking obsidian.py subcommands.
-  - harness_full() — same, but yields (run, seed_vault) for stateful tests.
-  - assert_eq      — terse assertion helper.
-  - SCRIPT         — path to obsidian.py.
+  - harness(), harness_full(), harness_with_port() — context managers that start
+    the mock server and yield run() (invokes obsidian.py), then (run, seed_vault),
+    then (run, seed_vault, port).
+  - start_server, make_config_dir, make_seed, config_env, dead_port — the pieces
+    the harnesses are built from, for tests that need their own wiring.
+  - assert_eq, assert_in, assert_not_in, assert_exits_nonzero, assert_mode,
+    get_last_request — assertion and inspection helpers.
+  - FATAL_STATUSES, POSIX, SCRIPT — shared constants.
 """
 from __future__ import annotations
 
@@ -64,7 +67,7 @@ def dead_port() -> int:
     return sock.getsockname()[1]
 
 
-def _start_server():
+def start_server():
     proc = subprocess.Popen(
         [sys.executable, str(MOCK_SERVER)],
         stdout=subprocess.PIPE,
@@ -81,7 +84,7 @@ def _start_server():
     return proc, port
 
 
-def _make_config_dir() -> str:
+def make_config_dir() -> str:
     """Create a throwaway config folder holding a .env file (mode 0600)."""
     d = tempfile.mkdtemp(prefix="obsidian-test-")
     cred = Path(d) / ".env"
@@ -93,7 +96,7 @@ def _make_config_dir() -> str:
 
 def _make_run(port: int):
     base_url = f"http://127.0.0.1:{port}"
-    env = {**os.environ, "OBSIDIAN_CONFIG_DIR": _make_config_dir()}
+    env = {**os.environ, "OBSIDIAN_CONFIG_DIR": make_config_dir()}
     env.pop("OBSIDIAN_API_KEY", None)
 
     def run(
@@ -140,7 +143,7 @@ def _run_timed(cmd: list, args, kwargs: dict) -> subprocess.CompletedProcess:
                              f"stdout: {text(e.stdout)}\nstderr: {text(e.stderr)}") from None
 
 
-def _make_seed(port: int):
+def make_seed(port: int):
     base_url = f"http://127.0.0.1:{port}"
 
     def seed_vault(payload: dict[str, str]) -> None:
@@ -165,49 +168,32 @@ def config_env():
 
 
 @contextmanager
-def harness():
-    """Start the mock server, yield run(). Backward-compatible."""
-    proc, port = _start_server()
+def harness_with_port():
+    """Start the mock server, yield (run, seed_vault, port) — port for last-request introspection."""
+    proc, port = start_server()
     try:
-        yield _make_run(port)
+        yield _make_run(port), make_seed(port), port
     finally:
         proc.terminate()
-        proc.wait(timeout=5)
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+
+
+@contextmanager
+def harness():
+    """Start the mock server, yield run()."""
+    with harness_with_port() as (run, _seed, _port):
+        yield run
 
 
 @contextmanager
 def harness_full():
     """Start the mock server, yield (run, seed_vault) for stateful tests."""
-    proc, port = _start_server()
-    try:
-        yield _make_run(port), _make_seed(port)
-    finally:
-        proc.terminate()
-        try:
-            proc.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            proc.wait()
-
-
-@contextmanager
-def harness_with_port():
-    """Start the mock server, yield (run, seed_vault, port) — port for last-request introspection."""
-    proc, port = _start_server()
-    try:
-        yield _make_run(port), _make_seed(port), port
-    finally:
-        proc.terminate()
-        try:
-            proc.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            proc.wait()
-
-
-start_server = _start_server
-make_config_dir = _make_config_dir
-make_seed = _make_seed
+    with harness_with_port() as (run, seed, _port):
+        yield run, seed
 
 
 def assert_eq(actual, expected, msg: str = "") -> None:

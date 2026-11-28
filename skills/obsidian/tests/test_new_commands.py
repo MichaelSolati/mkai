@@ -1,8 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for the rename, section, toc, and meta commands: rename, section-delete, toc, meta --set.
-
-These commands were added in the modular rewrite and were not tested before.
-"""
+"""rename, section-delete, toc, and meta --set."""
 from __future__ import annotations
 
 import sys

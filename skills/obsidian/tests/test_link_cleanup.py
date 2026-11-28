@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for delete backlink reporting, link-health, and relate injection.
-
-Updated for the modular skill: cmd_delete now reports backlinks for manual
-review (does not auto-fix them), and cmd_link_health outputs a plain text
-report (no --json or --fix-unresolved flags in the modular version).
-"""
+"""Delete reports backlinks for manual review, link-health prints a plain text report, and relate injects links."""
 from __future__ import annotations
 
 import sys
