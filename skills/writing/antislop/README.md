@@ -6,7 +6,7 @@ throat-clearing openers, binary contrasts, false agency, and passive voice.
 ## Install
 
 ```bash
-npx skills add MichaelSolati/mkai --skill antislop
+npx skills add MichaelSolati/skills --skill antislop
 ```
 
 ## How it works

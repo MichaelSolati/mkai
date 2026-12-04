@@ -9,7 +9,7 @@ operations, brain-entry capture, and vault maintenance, all with structured outp
 ## Install
 
 ```bash
-npx skills add MichaelSolati/mkai --skill obsidian
+npx skills add MichaelSolati/skills --skill obsidian
 ```
 
 ## Set up
