@@ -1,0 +1,37 @@
+{
+  "name": "michaelsolati-skills",
+  "owner": {
+    "name": "Michael Solati"
+  },
+  "plugins": [
+    {
+      "name": "michaelsolati-engineering",
+      "description": "Code quality, documentation review, and repo guardrails.",
+      "source": "./skills/engineering",
+      "strict": false,
+      "skills": [
+        "./docdocgoose",
+        "./slopgate"
+      ]
+    },
+    {
+      "name": "michaelsolati-productivity",
+      "description": "Personal knowledge management and workflow integrations.",
+      "source": "./skills/productivity",
+      "strict": false,
+      "skills": [
+        "./obsidian"
+      ]
+    },
+    {
+      "name": "michaelsolati-writing",
+      "description": "Prose style guides and AI-writing cleanup.",
+      "source": "./skills/writing",
+      "strict": false,
+      "skills": [
+        "./anti-slop",
+        "./google-docs-style"
+      ]
+    }
+  ]
+}

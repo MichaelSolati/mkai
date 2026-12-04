@@ -451,7 +451,7 @@ def _():
         assert_in("[[3d-printing/3rd-try|3rd Try]]", out)
 
 
-REPO_DIR = SKILL_DIR.parents[1]
+REPO_DIR = SKILL_DIR.parents[2]
 
 
 def doc_files() -> list[Path]:
