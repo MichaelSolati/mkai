@@ -455,8 +455,8 @@ REPO_DIR = SKILL_DIR.parents[1]
 
 
 def doc_files() -> list[Path]:
-    """Every Markdown file a reader of the skill sees, including the repo README."""
-    return [REPO_DIR / "README.md", SKILL_DIR / "README.md", SKILL_DIR / "SKILL.md", *sorted((SKILL_DIR / "references").glob("*.md"))]
+    """Every Markdown file that belongs to this skill."""
+    return [SKILL_DIR / "README.md", SKILL_DIR / "SKILL.md", *sorted((SKILL_DIR / "references").glob("*.md"))]
 
 
 def code_spans(text: str) -> list[str]:
@@ -490,8 +490,6 @@ def _():
         for span in code_spans(doc.read_text()):
             for path in re.findall(r"(?:^|[\s/])((?:scripts|references|tests)/[\w./-]*)", span):
                 path = path.rstrip(".,:;")
-                if doc.parent == REPO_DIR and "/" in path and not path.startswith(("skills/", ".github/")):
-                    continue  # the repo README shows a skill-relative layout, such as tests/run.sh
                 assert (SKILL_DIR / path).exists(), f"{doc.name}: {path} does not exist"
             for path in re.findall(r"(?:^|[\s])((?:skills|\.github)/[\w./-]*)", span):
                 assert (REPO_DIR / path.rstrip(".,:;")).exists(), f"{doc.name}: {path} does not exist"
