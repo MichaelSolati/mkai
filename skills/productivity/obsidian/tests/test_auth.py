@@ -7,13 +7,12 @@ import os
 import subprocess
 import sys
 import tempfile
-import time
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from helpers import SCRIPT, assert_eq, assert_in, assert_not_in, assert_mode, POSIX
+from helpers import SCRIPT, assert_eq, assert_in, assert_not_in, assert_mode, assert_within, POSIX
 from test_client_hardening import config_dir
 from scripts import auth
 
@@ -322,12 +321,10 @@ def _():
         tool.chmod(0o755)
         env = {**os.environ, "PATH": f"{d}:{os.environ.get('PATH', '')}", "OBSIDIAN_CONFIG_DIR": str(cfg),
                "OBSIDIAN_API_KEY": KEY}
-        t0 = time.time()
-        r = subprocess.run([sys.executable, str(SCRIPT), "auth", "status"], capture_output=True, encoding="utf-8", errors="replace",
-                           env=env, timeout=60)
-        took = time.time() - t0
+        with assert_within(15, "auth status"):
+            r = subprocess.run([sys.executable, str(SCRIPT), "auth", "status"], capture_output=True, encoding="utf-8", errors="replace",
+                               env=env, timeout=60)
         assert_in("env:OBSIDIAN_API_KEY", r.stdout)
-        assert took < 15, f"auth status took {took:.1f}s"
 
 
 @test("lookup order stays .env > keychain > env var")

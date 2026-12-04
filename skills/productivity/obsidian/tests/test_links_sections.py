@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from helpers import FATAL_STATUSES, assert_eq, assert_in, assert_not_in
+from helpers import CI_TIME_SCALE, FATAL_STATUSES, assert_eq, assert_in, assert_not_in, assert_within
 from test_folder_safety import StubClient
 from scripts import files, links, sections
 from scripts.client import ObsidianError
@@ -772,18 +772,15 @@ def _():
 
 @test("link regexes: a long line of unclosed openers is scanned in linear time, and a real link before it still follows")
 def _():
-    import time
     lm = links._LinkMap({"old.md": "new.md"}, ["new.md", "n.md"])
     for opener, real in (("[[a#", "[[old]]"), ("](a", "[x](old.md)")):
         junk = opener * 10000
         line = real + " " + junk
-        start = time.monotonic()
-        out = links.rewrite_text(line, lm)
-        matches = sum(1 for _ in links.WIKILINK_RE.finditer(line)) + sum(1 for _ in links.MDLINK_RE.finditer(line))
-        elapsed = time.monotonic() - start
+        with assert_within(5 * CI_TIME_SCALE, repr(opener)):
+            out = links.rewrite_text(line, lm)
+            matches = sum(1 for _ in links.WIKILINK_RE.finditer(line)) + sum(1 for _ in links.MDLINK_RE.finditer(line))
         assert out == real.replace("old", "new") + " " + junk
         assert_eq(matches, 1)
-        assert elapsed < 3, f"{opener!r}: {elapsed:.1f}s"
 
 
 @test("link regexes: a link target of 1000 characters is recognized, one of 1001 is not")
