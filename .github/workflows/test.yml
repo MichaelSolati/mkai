@@ -20,35 +20,92 @@ jobs:
   discover:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read  # needed by dorny/paths-filter to list PR files via API
     outputs:
+      skills: ${{ steps.matrix.outputs.skills }}
+      has-skills: ${{ steps.matrix.outputs.has-skills }}
       matrix: ${{ steps.matrix.outputs.matrix }}
+      has-tests: ${{ steps.matrix.outputs.has-tests }}
+      run-all: ${{ steps.matrix.outputs.run-all }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out repository
+        uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - name: Set up Python
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
-      - id: matrix
-        run: python .github/scripts/discover.py
+      - name: Detect changed files
+        id: changes
+        if: github.event_name != 'workflow_dispatch'
+        uses: dorny/paths-filter@v3
+        with:
+          list-files: json
+          filters: |
+            ci:
+              - '.github/**'
+            skills:
+              - 'skills/**'
+      - name: Build skill check list and test matrix
+        id: matrix
+        env:
+          RUN_ALL: ${{ github.event_name == 'workflow_dispatch' || steps.changes.outputs.ci == 'true' }}
+          CHANGED_FILES: ${{ steps.changes.outputs.skills_files }}
+        run: |
+          echo "run-all=$RUN_ALL" >> "$GITHUB_OUTPUT"
+          if [ "$RUN_ALL" = "true" ]; then
+            python .github/scripts/discover.py
+          else
+            python .github/scripts/discover.py --changed-files "${CHANGED_FILES:-[]}"
+          fi
 
   check:
+    needs: discover
+    if: needs.discover.outputs.has-skills == 'true' || needs.discover.outputs.run-all == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out repository
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - name: Set up Python
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
-      - name: Test the CI scripts
+      - name: Test CI scripts
+        if: needs.discover.outputs.run-all == 'true'
         run: python .github/scripts/test_ci_scripts.py
-      - name: Check every skill
-        run: python .github/scripts/check_skills.py
+      - name: Set up uv
+        if: needs.discover.outputs.has-skills == 'true'
+        uses: astral-sh/setup-uv@v10.4.2
+      - name: Validate skills against Agent Skills spec
+        if: needs.discover.outputs.has-skills == 'true'
+        env:
+          SKILLS: ${{ needs.discover.outputs.skills }}
+        run: |
+          for skill in $SKILLS; do
+            uvx --python 3.12 --from "git+https://github.com/agentskills/agentskills#subdirectory=skills-ref" skills-ref validate "$skill"
+          done
+      - name: Check skill references
+        if: needs.discover.outputs.has-skills == 'true'
+        env:
+          SKILLS: ${{ needs.discover.outputs.skills }}
+        run: python .github/scripts/check_skills.py $SKILLS
+      - name: Check relative Markdown links
+        if: needs.discover.outputs.has-skills == 'true'
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: --offline --include-fragments --extensions md ${{ needs.discover.outputs.skills }}
+          fail: true
 
   test:
     needs: discover
+    if: needs.discover.outputs.has-tests == 'true'
     name: ${{ matrix.skill }} / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
@@ -56,13 +113,15 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.discover.outputs.matrix) }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out repository
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - name: Set up Python
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
-      - name: Run the ${{ matrix.skill }} tests
+      - name: Run ${{ matrix.skill }} tests
         shell: bash
         env:
           PYTHON: python
@@ -73,12 +132,11 @@ jobs:
   # The one check to require in branch protection: matrix job names change as skills are added.
   ci-ok:
     if: always()
-    needs: [check, test]
+    needs: [discover, check, test]
     runs-on: ubuntu-latest
     steps:
-      - name: Fail unless everything passed
-        env:
-          RESULTS: ${{ needs.check.result }} ${{ needs.test.result }}
-        run: |
-          echo "check / test: $RESULTS"
-          [ "$RESULTS" = "success success" ]
+      - name: Verify all jobs passed
+        uses: re-actors/alls-green@release/v1
+        with:
+          jobs: ${{ toJSON(needs) }}
+          allowed-skips: check, test

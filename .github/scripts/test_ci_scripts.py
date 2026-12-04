@@ -2,11 +2,15 @@
 """Tests for discover.py and check_skills.py. Run: python .github/scripts/test_ci_scripts.py"""
 from __future__ import annotations
 
+import io
 import json
+import os
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_skills
@@ -42,15 +46,16 @@ class Discover(unittest.TestCase):
         skills = {e["skill"] for e in discover.build_matrix(self.root)["include"]}
         self.assertEqual(skills, {"code"})
 
-    def test_defaults_give_one_entry_per_operating_system(self) -> None:
+    def test_defaults_to_ubuntu_only(self) -> None:
         make_skill(self.root, "code", run_sh=True)
         include = discover.build_matrix(self.root)["include"]
-        self.assertEqual(include, [{"skill": "code", "os": o} for o in discover.DEFAULT_OS])
+        self.assertEqual(include, [{"skill": "code", "os": "ubuntu-latest"}])
 
     def test_ci_json_overrides_the_operating_systems(self) -> None:
-        make_skill(self.root, "code", run_sh=True, ci={"os": ["ubuntu-latest"]})
+        oses = ["ubuntu-latest", "macos-latest", "windows-latest"]
+        make_skill(self.root, "code", run_sh=True, ci={"os": oses})
         include = discover.build_matrix(self.root)["include"]
-        self.assertEqual(include, [{"skill": "code", "os": "ubuntu-latest"}])
+        self.assertEqual(include, [{"skill": "code", "os": o} for o in oses])
 
     def test_a_new_skill_joins_without_any_other_change(self) -> None:
         make_skill(self.root, "one", run_sh=True)
@@ -68,6 +73,52 @@ class Discover(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     discover.build_matrix(root)
 
+    def test_changed_files_select_only_touched_skills(self) -> None:
+        make_skill(self.root, "one", run_sh=True)
+        make_skill(self.root, "two", run_sh=True)
+        make_skill(self.root, "prose")
+        include = discover.build_matrix(self.root, changed_files=["skills/one/SKILL.md"])["include"]
+        self.assertEqual(include, [{"skill": "one", "os": "ubuntu-latest"}])
+
+    def test_non_testable_changes_produce_an_empty_matrix(self) -> None:
+        make_skill(self.root, "code", run_sh=True)
+        make_skill(self.root, "prose")
+        for paths in (["README.md"], ["skills/prose/SKILL.md"], ["skills/deleted/SKILL.md"], []):
+            with self.subTest(paths=paths):
+                self.assertEqual(discover.build_matrix(self.root, changed_files=paths), {"include": []})
+
+    def test_main_writes_skills_and_matrix_to_github_output(self) -> None:
+        make_skill(self.root, "code", run_sh=True)
+        make_skill(self.root, "prose")
+        out_file = self.root / "github_output"
+        cases = (
+            ([], "skills/code skills/prose", "true", "true"),
+            (["--changed-files", json.dumps(["skills/code/SKILL.md"])], "skills/code", "true", "true"),
+            (["--changed-files", json.dumps(["skills/prose/SKILL.md"])], "skills/prose", "true", "false"),
+            (["--changed-files", "[]"], "", "false", "false"),
+            (["--changed-files", ""], "", "false", "false"),
+        )
+        for argv, expected_skills, expected_has_skills, expected_has_tests in cases:
+            with self.subTest(argv=argv):
+                out_file.write_text("", encoding="utf-8")
+                with (
+                    mock.patch.object(discover, "ROOT", self.root),
+                    mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(out_file)}),
+                    redirect_stdout(io.StringIO()),
+                ):
+                    discover.main(argv)
+                lines = dict(line.split("=", 1) for line in out_file.read_text(encoding="utf-8").splitlines())
+                self.assertEqual(lines["skills"], expected_skills)
+                self.assertEqual(lines["has-skills"], expected_has_skills)
+                self.assertEqual(lines["has-tests"], expected_has_tests)
+                self.assertEqual(bool(json.loads(lines["matrix"])["include"]), expected_has_tests == "true")
+
+    def test_main_rejects_bad_changed_files_json(self) -> None:
+        for bad in ("{not json", '{"a": 1}', "[123]"):
+            with self.subTest(bad=bad):
+                with self.assertRaises(SystemExit):
+                    discover.main(["--changed-files", bad])
+
 
 class CheckSkills(unittest.TestCase):
     def setUp(self) -> None:
@@ -80,40 +131,6 @@ class CheckSkills(unittest.TestCase):
 
     def test_a_well_formed_skill_passes(self) -> None:
         make_skill(self.root, "good")
-        self.assertEqual(self.problems(), [])
-
-    def test_name_must_match_the_folder(self) -> None:
-        make_skill(self.root, "good", GOOD.format(name="other", description="x"))
-        self.assertTrue(any("must equal the folder name" in p for p in self.problems()))
-
-    def test_description_must_be_present_and_short(self) -> None:
-        make_skill(self.root, "empty", "---\nname: empty\ndescription:\n---\n")
-        make_skill(self.root, "long", GOOD.format(name="long", description="x" * 1025))
-        found = "\n".join(self.problems())
-        self.assertIn("empty/SKILL.md: description is missing or empty", found)
-        self.assertIn("long/SKILL.md: description is 1025 characters", found)
-
-    def test_frontmatter_is_required(self) -> None:
-        make_skill(self.root, "bare", "# no frontmatter\n")
-        self.assertTrue(any("no frontmatter" in p for p in self.problems()))
-
-    def test_block_and_quoted_descriptions_are_read(self) -> None:
-        make_skill(self.root, "block", "---\nname: block\ndescription: |\n  First line\n  second line.\n---\n")
-        make_skill(self.root, "quoted", '---\nname: quoted\ndescription: "Quoted: yes"\nallowed-tools:\n  - Bash\n---\n')
-        self.assertEqual(self.problems(), [])
-        self.assertEqual(check_skills.frontmatter("---\nname: a\ndescription: |\n  One\n  two\n---\n")["description"], "One two")
-
-    def test_a_dead_relative_link_is_reported_but_a_live_one_is_not(self) -> None:
-        skill = make_skill(self.root, "linked", GOOD.format(name="linked", description="x") + "[ok](ok.md#top) [bad](gone.md)\n")
-        (skill / "ok.md").write_text("ok\n", encoding="utf-8")
-        found = self.problems()
-        self.assertEqual(len(found), 1, found)
-        self.assertIn("'gone.md'", found[0])
-
-    def test_urls_anchors_images_code_spans_and_fences_are_not_followed(self) -> None:
-        body = ("[a](https://example.com) [b](#section) [c](mailto:x@y.z) ![img](missing.png)\n"
-                "`[d](missing.md)`\n```\n[e](missing.md)\n```\n")
-        make_skill(self.root, "quiet", GOOD.format(name="quiet", description="x") + body)
         self.assertEqual(self.problems(), [])
 
     def test_a_named_reference_file_must_exist(self) -> None:
@@ -140,6 +157,12 @@ class CheckSkills(unittest.TestCase):
         (self.root / "skills" / ".ruff_cache").mkdir(parents=True)
         make_skill(self.root, "good")
         self.assertEqual(self.problems(), [])
+
+    def test_explicit_skill_dirs_scope_checks(self) -> None:
+        good = make_skill(self.root, "good")
+        make_skill(self.root, "bad", GOOD.format(name="bad", description="x") + "See `references/missing.md`.\n")
+        self.assertEqual(check_skills.check_all(skill_dirs=[good]), [])
+        self.assertTrue(check_skills.check_all(skill_dirs=[self.root / "skills" / "missing"]))
 
     def test_the_repo_itself_is_clean(self) -> None:
         self.assertEqual(check_skills.check_all(), [])
