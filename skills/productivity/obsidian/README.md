@@ -115,7 +115,7 @@ text. Any other scheme is an error too.
 From the repository root:
 
 ```bash
-bash skills/obsidian/tests/run.sh
+bash skills/productivity/obsidian/tests/run.sh
 ```
 
 Set the `PYTHON` environment variable to choose the interpreter. The tests use a mock Local REST API server. The TLS tests need the `openssl` command to

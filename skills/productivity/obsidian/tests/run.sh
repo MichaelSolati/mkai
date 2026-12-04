@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run all obsidian skill tests.
-# Usage: bash skills/obsidian/tests/run.sh
+# Usage: bash skills/productivity/obsidian/tests/run.sh
 # Exit code: 0 if all pass, 1 if any fail.
 set -euo pipefail
 

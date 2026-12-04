@@ -8,8 +8,8 @@ Provides:
   - start_server, make_config_dir, make_seed, config_env, dead_port — the pieces
     the harnesses are built from, for tests that need their own wiring.
   - assert_eq, assert_in, assert_not_in, assert_exits_nonzero, assert_mode,
-    get_last_request — assertion and inspection helpers.
-  - FATAL_STATUSES, POSIX, SCRIPT — shared constants.
+    assert_within, get_last_request — assertion and inspection helpers.
+  - CI_TIME_SCALE, FATAL_STATUSES, POSIX, SCRIPT — shared constants.
 """
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import urllib.request
 from contextlib import contextmanager
 from pathlib import Path
@@ -44,6 +45,9 @@ for _stream in (sys.stdout, sys.stderr):
 # Windows has no 0600 or 0555: file modes, read-only folders and the root check are POSIX-only.
 POSIX = os.name != "nt"
 
+# Shared CI VMs (especially macOS) run CPU-bound tests 2-4x slower than a dev box.
+CI_TIME_SCALE = 2.0 if os.environ.get("CI") else 1.0
+
 
 _DEAD_SOCKETS: list = []
 
@@ -52,6 +56,16 @@ def assert_mode(path, expected: int, msg: str = "") -> None:
     """Assert a POSIX permission mode. Windows has none, so the check is skipped there."""
     if POSIX:
         assert_eq(Path(path).stat().st_mode & 0o777, expected, msg)
+
+
+@contextmanager
+def assert_within(seconds: float, msg: str = ""):
+    """Fail if the wrapped block takes at least *seconds* of monotonic time."""
+    start = time.monotonic()
+    yield
+    elapsed = time.monotonic() - start
+    if elapsed >= seconds:
+        raise AssertionError(f"{msg + ': ' if msg else ''}{elapsed:.1f}s (limit {seconds:.1f}s)")
 
 
 def dead_port() -> int:

@@ -29,6 +29,7 @@ jobs:
       matrix: ${{ steps.matrix.outputs.matrix }}
       has-tests: ${{ steps.matrix.outputs.has-tests }}
       run-all: ${{ steps.matrix.outputs.run-all }}
+      skills-changed: ${{ steps.changes.outputs.skills == 'true' }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -48,6 +49,7 @@ jobs:
           filters: |
             ci:
               - '.github/**'
+              - '.claude-plugin/**'
             skills:
               - 'skills/**'
       - name: Build skill check list and test matrix
@@ -65,7 +67,7 @@ jobs:
 
   check:
     needs: discover
-    if: needs.discover.outputs.has-skills == 'true' || needs.discover.outputs.run-all == 'true'
+    if: needs.discover.outputs.has-skills == 'true' || needs.discover.outputs.skills-changed == 'true' || needs.discover.outputs.run-all == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -91,8 +93,7 @@ jobs:
           for skill in $SKILLS; do
             uvx --python 3.12 --from "git+https://github.com/agentskills/agentskills#subdirectory=skills-ref" skills-ref validate "$skill"
           done
-      - name: Check skill references
-        if: needs.discover.outputs.has-skills == 'true'
+      - name: Check skill references and marketplace
         env:
           SKILLS: ${{ needs.discover.outputs.skills }}
         run: python .github/scripts/check_skills.py $SKILLS
@@ -126,8 +127,8 @@ jobs:
         env:
           PYTHON: python
           PYTHONUNBUFFERED: "1"  # a hung suite shows its last test, not an empty log
-          SKILL: ${{ matrix.skill }}
-        run: bash "skills/$SKILL/tests/run.sh"
+          SKILL_PATH: ${{ matrix.path }}
+        run: bash "$SKILL_PATH/tests/run.sh"
 
   # The one check to require in branch protection: matrix job names change as skills are added.
   ci-ok:
