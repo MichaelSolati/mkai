@@ -42,15 +42,16 @@ class Discover(unittest.TestCase):
         skills = {e["skill"] for e in discover.build_matrix(self.root)["include"]}
         self.assertEqual(skills, {"code"})
 
-    def test_defaults_give_one_entry_per_operating_system(self) -> None:
+    def test_defaults_to_ubuntu_only(self) -> None:
         make_skill(self.root, "code", run_sh=True)
         include = discover.build_matrix(self.root)["include"]
-        self.assertEqual(include, [{"skill": "code", "os": o} for o in discover.DEFAULT_OS])
+        self.assertEqual(include, [{"skill": "code", "os": "ubuntu-latest"}])
 
     def test_ci_json_overrides_the_operating_systems(self) -> None:
-        make_skill(self.root, "code", run_sh=True, ci={"os": ["ubuntu-latest"]})
+        oses = ["ubuntu-latest", "macos-latest", "windows-latest"]
+        make_skill(self.root, "code", run_sh=True, ci={"os": oses})
         include = discover.build_matrix(self.root)["include"]
-        self.assertEqual(include, [{"skill": "code", "os": "ubuntu-latest"}])
+        self.assertEqual(include, [{"skill": "code", "os": o} for o in oses])
 
     def test_a_new_skill_joins_without_any_other_change(self) -> None:
         make_skill(self.root, "one", run_sh=True)

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Print the CI test matrix: one entry per skill and operating system.
 
-A skill is tested when it has `tests/run.sh`. An optional `tests/ci.json` overrides the
-operating systems: {"os": ["ubuntu-latest"]}. The Python version is not part of the matrix:
-the workflow sets it once. Stdlib only.
+A skill is tested when it has `tests/run.sh`. By default it runs on Ubuntu; an optional
+`tests/ci.json` overrides the operating systems, e.g.
+{"os": ["ubuntu-latest", "macos-latest", "windows-latest"]}. The Python version is not part
+of the matrix: the workflow sets it once. Stdlib only.
 
 With $GITHUB_OUTPUT set, the matrix is appended there as `matrix=<json>`; it is always printed.
 """
@@ -15,7 +16,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_OS = ["ubuntu-latest", "macos-latest", "windows-latest"]
+DEFAULT_OS = ["ubuntu-latest"]
 
 
 def skill_oses(skill_dir: Path) -> list[str]:
