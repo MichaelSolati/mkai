@@ -1,12 +1,12 @@
-# Anti-slop
+# antislop
 
-Anti-slop strips generic AI writing patterns from prose: banned vocabulary,
+`antislop` strips generic AI writing patterns from prose: banned vocabulary,
 throat-clearing openers, binary contrasts, false agency, and passive voice.
 
 ## Install
 
 ```bash
-npx skills add MichaelSolati/mkai --skill anti-slop
+npx skills add MichaelSolati/skills --skill antislop
 ```
 
 ## How it works
@@ -24,5 +24,5 @@ You can use it in two ways:
 ## Customize
 
 Don't edit the files in this skill to fit your voice. Add the exception to the skill
-that calls anti-slop instead. Edit anti-slop only when the baseline needs to change for
+that calls antislop instead. Edit antislop only when the baseline needs to change for
 everyone.

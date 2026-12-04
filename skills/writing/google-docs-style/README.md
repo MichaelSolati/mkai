@@ -7,7 +7,7 @@ conversational but precise, second person, active voice, sentence case, and no f
 ## Install
 
 ```bash
-npx skills add MichaelSolati/mkai --skill google-docs-style
+npx skills add MichaelSolati/skills --skill google-docs-style
 ```
 
 ## How it works

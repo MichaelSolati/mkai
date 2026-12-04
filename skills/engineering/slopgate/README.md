@@ -6,7 +6,7 @@ It handles single repos and monorepos in TypeScript, JavaScript/Node and Python.
 ## Install
 
 ```bash
-npx skills add MichaelSolati/mkai --skill slopgate
+npx skills add MichaelSolati/skills --skill slopgate
 ```
 
 ## What it sets up

@@ -7,7 +7,7 @@ Named for the game: it walks the circle of your docs, tapping each one. Keep, ke
 ## Install
 
 ```bash
-npx skills add MichaelSolati/mkai --skill docdocgoose
+npx skills add MichaelSolati/skills --skill docdocgoose
 ```
 
 ## Use
