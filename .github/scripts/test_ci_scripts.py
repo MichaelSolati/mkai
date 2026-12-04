@@ -346,6 +346,58 @@ class CheckMarketplace(unittest.TestCase):
         found = check_skills.check_marketplace(self.root)
         self.assertTrue(any("engineering" in p for p in found), found)
 
+    def test_scoped_main_reports_flat_skill(self) -> None:
+        good = make_skill(self.root, "writing", "alpha")
+        flat = self.root / "skills" / "stray"
+        flat.mkdir(parents=True)
+        (flat / "SKILL.md").write_text(GOOD.format(name="stray", description="x"), encoding="utf-8")
+        write_marketplace(
+            self.root,
+            valid_marketplace(
+                [
+                    {
+                        "name": "michaelsolati-writing",
+                        "source": "./skills/writing",
+                        "strict": False,
+                        "skills": ["./alpha"],
+                    }
+                ]
+            ),
+        )
+        buf = io.StringIO()
+        with mock.patch.object(check_skills, "ROOT", self.root), redirect_stdout(buf):
+            code = check_skills.main([str(good)])
+        self.assertEqual(code, 1)
+        self.assertIn("domain folder", buf.getvalue())
+
+    def test_scoped_main_reports_duplicate_skill_across_domains(self) -> None:
+        one = make_skill(self.root, "writing", "dupe")
+        make_skill(self.root, "engineering", "dupe")
+        write_marketplace(
+            self.root,
+            valid_marketplace(
+                [
+                    {
+                        "name": "michaelsolati-engineering",
+                        "source": "./skills/engineering",
+                        "strict": False,
+                        "skills": ["./dupe"],
+                    },
+                    {
+                        "name": "michaelsolati-writing",
+                        "source": "./skills/writing",
+                        "strict": False,
+                        "skills": ["./dupe"],
+                    },
+                ]
+            ),
+        )
+        buf = io.StringIO()
+        with mock.patch.object(check_skills, "ROOT", self.root), redirect_stdout(buf):
+            code = check_skills.main([str(one)])
+        self.assertEqual(code, 1)
+        self.assertIn("duplicate skill name", buf.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

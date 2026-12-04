@@ -59,14 +59,12 @@ def _skill_subdirs(domain_dir: Path) -> list[Path]:
     return sorted(p for p in domain_dir.iterdir() if p.is_dir() and not p.name.startswith("."))
 
 
-def check_all(root: Path = ROOT, skill_dirs: list[Path] | None = None) -> list[str]:
-    if skill_dirs is not None:
-        return [problem for skill in skill_dirs for problem in check_skill(skill)]
-
+def check_layout(root: Path = ROOT) -> tuple[list[Path], list[str]]:
     domains = _domain_dirs(root)
     if not domains:
-        return ["skills/: no skills found"]
+        return [], ["skills/: no skills found"]
 
+    skill_dirs: list[Path] = []
     problems: list[str] = []
     seen_names: dict[str, str] = {}
     for domain in domains:
@@ -83,7 +81,17 @@ def check_all(root: Path = ROOT, skill_dirs: list[Path] | None = None) -> list[s
                 problems.append(f"{rel}: duplicate skill name (already defined at {seen_names[skill.name]})")
             else:
                 seen_names[skill.name] = rel
-            problems += check_skill(skill)
+            skill_dirs.append(skill)
+    return skill_dirs, problems
+
+
+def check_all(root: Path = ROOT, skill_dirs: list[Path] | None = None) -> list[str]:
+    if skill_dirs is not None:
+        return [problem for skill in skill_dirs for problem in check_skill(skill)]
+
+    discovered, problems = check_layout(root)
+    for skill in discovered:
+        problems += check_skill(skill)
     return problems
 
 
@@ -176,7 +184,11 @@ def check_marketplace(root: Path = ROOT) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     skill_dirs = [Path(arg).resolve() for arg in args] if args else None
-    problems = check_all(skill_dirs=skill_dirs) + check_marketplace(ROOT)
+    problems = check_all(ROOT, skill_dirs=skill_dirs)
+    if skill_dirs is not None:
+        _, layout_problems = check_layout(ROOT)
+        problems = layout_problems + problems
+    problems += check_marketplace(ROOT)
     for p in problems:
         print(p.replace(str(ROOT) + "/", ""))
     return 1 if problems else 0
