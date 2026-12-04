@@ -1,37 +1,60 @@
-# skills
+# Michael Solati's skills
 
-Skills for coding agents, installable with the [Vercel skills CLI](https://github.com/vercel-labs/skills).
+Agent skills I build and use across Claude Code, Cursor, Codex, and other coding agents.
+
+## Install
+
+Install with the [Vercel skills CLI](https://github.com/vercel-labs/skills):
 
 ```bash
+# Browse and pick skills interactively
 npx skills add MichaelSolati/skills
+
+# Install one skill globally
+npx skills add MichaelSolati/skills --skill slopgate -g
 ```
 
-Skills are being migrated here one at a time. The previous profile-loader version lives on the `legacy` branch.
+Skills are grouped into per-domain plugins in `.claude-plugin/marketplace.json`, so `npx skills ls -g` organizes them by domain and Claude Code can add this repo as a plugin marketplace.
 
-## Adding a skill
+## Skills
 
-Skills live under domain folders (`skills/<domain>/<skill>/`), where each domain maps to a `michaelsolati-<domain>` plugin in `.claude-plugin/marketplace.json`:
+### Engineering (`michaelsolati-engineering`)
 
-- `SKILL.md` is required. Its frontmatter `name` must match the folder name, and `description` must be present and at most 1024 characters.
-- Register the skill (`./<skill>`) under its domain's plugin entry in `.claude-plugin/marketplace.json`. CI checks that the manifest matches the skills on disk.
-- `tests/run.sh` is optional. If it exists, CI runs it and a non-zero exit fails the build. It reads the Python to use from the `PYTHON` environment variable.
-- `tests/ci.json` is optional. Without it, CI runs on Ubuntu only. Set `os` to opt into additional or different operating systems, for example `{"os": ["ubuntu-latest", "macos-latest", "windows-latest"]}`. CI tests on Python 3.10 only, the oldest version the skills support.
+- [docdocgoose](skills/engineering/docdocgoose/README.md) — Reviews comments, docstrings, and Markdown in a change set, cutting what restates the code and fixing what has drifted.
+- [slopgate](skills/engineering/slopgate/README.md) — Sets up pre-commit guardrails (format, lint, types, duplication, and 90% test coverage) for TypeScript, JavaScript, and Python repos.
 
-Every file in a skill's `references/` folder must be reachable from `SKILL.md`, directly or through another reference file.
+### Productivity (`michaelsolati-productivity`)
 
-Relative links and heading anchors in a skill's Markdown files must resolve. Links inside code spans and code blocks are ignored.
+- [obsidian](skills/productivity/obsidian/README.md) — Reads, searches, and updates an Obsidian vault through the Local REST API plugin.
 
-## Testing
+### Writing (`michaelsolati-writing`)
 
-CI is `.github/workflows/test.yml`. It finds skills by convention under `skills/<domain>/<skill>/`, so a new skill needs no workflow change. On pull requests and pushes to `main`, `dorny/paths-filter` and `.github/scripts/discover.py` limit both checks and tests to skills with changed files (changes under `.github/` or `.claude-plugin/`, or manual runs, check and test every skill). Skill frontmatter is validated with `skills-ref`, relative Markdown links and heading anchors are checked offline with `lychee`, and reference reachability plus `.claude-plugin/marketplace.json` sync are checked by `.github/scripts/check_skills.py`. Require the `ci-ok` check (`re-actors/alls-green`) in branch protection: it passes only when `discover` and every scheduled `check` and `test` job pass.
+- [antislop](skills/writing/antislop/README.md) — Strips generic AI writing patterns, banned vocabulary, and filler from prose.
+- [google-docs-style](skills/writing/google-docs-style/README.md) — Applies the Google Developer Documentation Style Guide to chat replies, docs, and commit messages.
 
-Run checks locally for a skill:
+More skills are being migrated over from the `legacy` branch.
+
+## Development
+
+### Adding a skill
+
+Skills live under `skills/<domain>/<skill>/`, where each domain maps to a `michaelsolati-<domain>` plugin in `.claude-plugin/marketplace.json`:
+
+- `SKILL.md` is required. Frontmatter `name` must match the folder name, and `description` must be at most 1024 characters.
+- Add `./<skill>` under its domain in `.claude-plugin/marketplace.json`. CI verifies the manifest matches `skills/`.
+- Add the skill to the catalog in this `README.md` under its domain section.
+- Every file in `references/` must be reachable from `SKILL.md`, and relative Markdown links and anchors must resolve.
+- `tests/run.sh` is optional. When present, CI runs it using the `PYTHON` environment variable (Python 3.10).
+- `tests/ci.json` is optional. Without it, CI runs on Ubuntu only; set `{"os": [...]}` to add other runners.
+
+### Running checks locally
+
+CI lives in `.github/workflows/test.yml` and scopes checks and tests to changed skills (changes under `.github/` or `.claude-plugin/` run everything). Branch protection requires the `ci-ok` check.
 
 ```bash
 python3 .github/scripts/check_skills.py
 python3 .github/scripts/test_ci_scripts.py
 uvx --from "git+https://github.com/agentskills/agentskills#subdirectory=skills-ref" skills-ref validate skills/<domain>/<skill>
 bash skills/<domain>/<skill>/tests/run.sh
+lychee --offline --include-fragments --extensions md skills/<domain>/<skill>
 ```
-
-To check relative Markdown links locally, install `lychee` and run `lychee --offline --include-fragments --extensions md skills/<domain>/<skill>`.
