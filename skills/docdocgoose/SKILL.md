@@ -1,6 +1,5 @@
 ---
 name: docdocgoose
-argument-hint: "[path | branch | sha..sha]"
 description: Review code comments, doc comments, docstrings, and markdown docs in a change set, in any language, then cut what restates the code, fix what has drifted from it, and tighten what's left. Use when the user asks to trim, clean up, or review comments or docs, says a diff has too many or noisy comments, or wants a doc pass before a PR. Agents should reach for it after writing a large change, since agent-written code tends to carry narrating comments, even if nobody says "doc pass". Can run as a preview that reports verdicts without editing.
 ---
 
