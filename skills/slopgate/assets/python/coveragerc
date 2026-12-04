@@ -1,0 +1,9 @@
+[run]
+source = .
+omit =
+    */tests/*
+    */test/*
+    */test_*.py
+    */*_test.py
+    */conftest.py
+    */.venv/*__IGNORES__
