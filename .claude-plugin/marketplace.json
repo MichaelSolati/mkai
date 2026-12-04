@@ -29,7 +29,7 @@
       "source": "./skills/writing",
       "strict": false,
       "skills": [
-        "./anti-slop",
+        "./antislop",
         "./google-docs-style"
       ]
     }

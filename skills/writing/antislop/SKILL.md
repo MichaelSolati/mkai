@@ -1,9 +1,9 @@
 ---
-name: anti-slop
+name: antislop
 description: Strip generic AI writing patterns from prose — banned vocabulary, throat-clearing openers, binary-contrast structures, false agency, passive voice, and other AI-isms. Use when de-slopping a draft, removing AI-isms, or checking writing for genericness, with or without a personal voice profile layered on top.
 ---
 
-# Anti-Slop — Universal AI-Writing Baseline
+# antislop — Universal AI-Writing Baseline
 
 A standalone baseline for stripping generic AI writing patterns out of prose. This
 skill has no opinion about *your* voice — it only flags patterns that make writing
