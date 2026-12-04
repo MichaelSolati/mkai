@@ -1,0 +1,23 @@
+{
+  "minTokens": 100,
+  "minLines": 15,
+  "threshold": 5,
+  "ignore": [
+    "**/__pycache__/**",
+    "**/tests/**",
+    "**/test/**",
+    "graphify-out/**",
+    "**/.venv/**",
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/build/**",
+    "**/coverage/**",
+    "**/package-lock.json",
+    "**/pnpm-lock.yaml",
+    "**/yarn.lock",
+    "**/uv.lock",
+    "**/poetry.lock",
+    "**/.git/**"__IGNORES__
+  ],
+  "reporters": ["console"]
+}

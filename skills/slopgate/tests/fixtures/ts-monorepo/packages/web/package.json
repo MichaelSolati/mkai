@@ -1,0 +1,7 @@
+{
+  "name": "@mono/web",
+  "version": "1.0.0",
+  "type": "module",
+  "dependencies": {"react": "*", "react-dom": "*"},
+  "devDependencies": {"@types/react": "*", "@types/react-dom": "*", "vite": "*"}
+}
