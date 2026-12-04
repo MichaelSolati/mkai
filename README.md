@@ -22,12 +22,13 @@ Relative links in a skill's Markdown files must resolve. Links inside code spans
 
 ## Testing
 
-CI is `.github/workflows/test.yml`. It finds skills by convention, so a new skill needs no workflow change. Require the `ci-ok` check in branch protection: it passes only when every skill and every matrix entry passes.
+CI is `.github/workflows/test.yml`. It finds skills by convention, so a new skill needs no workflow change. On pull requests and pushes to `main`, `dorny/paths-filter` and `.github/scripts/discover.py` limit both checks and tests to skills with changed files (changes under `.github/` or manual runs check and test every skill). Skill frontmatter is validated with `skills-ref`, relative Markdown links are checked offline with `lychee`, and reference reachability is checked by `.github/scripts/check_skills.py`. Require the `ci-ok` check (`re-actors/alls-green`) in branch protection: it passes only when `discover` and every scheduled `check` and `test` job pass.
 
-Run the same checks locally:
+Run checks locally:
 
 ```bash
 python3 .github/scripts/check_skills.py
 python3 .github/scripts/test_ci_scripts.py
 bash skills/obsidian/tests/run.sh
+bash skills/slopgate/tests/run.sh
 ```

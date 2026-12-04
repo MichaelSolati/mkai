@@ -1,19 +1,24 @@
 #!/usr/bin/env python3
-"""Print the CI test matrix: one entry per skill and operating system.
+"""Discover which skills to check and test, and build the CI test matrix.
 
-A skill is tested when it has `tests/run.sh`. By default it runs on Ubuntu; an optional
+Every non-hidden folder under `skills/` is a skill to check; any skill with `tests/run.sh`
+is also added to the test matrix. By default a skill tests on Ubuntu; an optional
 `tests/ci.json` overrides the operating systems, e.g.
-{"os": ["ubuntu-latest", "macos-latest", "windows-latest"]}. The Python version is not part
-of the matrix: the workflow sets it once. Stdlib only.
+{"os": ["ubuntu-latest", "macos-latest", "windows-latest"]}. Stdlib only.
 
-With $GITHUB_OUTPUT set, the matrix is appended there as `matrix=<json>`; it is always printed.
+When `--changed-files` is passed (a JSON array of paths, e.g. from `dorny/paths-filter`),
+only skills touched by those paths are included. Omit it to include every skill.
+
+With $GITHUB_OUTPUT set, `skills`, `has-skills`, `matrix`, and `has-tests` are appended
+there; the matrix JSON is always printed.
 """
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_OS = ["ubuntu-latest"]
@@ -35,22 +40,73 @@ def skill_oses(skill_dir: Path) -> list[str]:
     return oses
 
 
-def build_matrix(root: Path = ROOT) -> dict[str, list[dict[str, str]]]:
-    include = []
+def affected_skills(changed_files: list[str] | None) -> set[str] | None:
+    """Return skill names touched by `changed_files`, or None when all skills should run."""
+    if changed_files is None:
+        return None
+    skills: set[str] = set()
+    for raw in changed_files:
+        parts = PurePosixPath(raw.replace("\\", "/")).parts
+        if len(parts) >= 2 and parts[0] == "skills":
+            skills.add(parts[1])
+    return skills
+
+
+def selected_skill_dirs(root: Path | None = None, changed_files: list[str] | None = None) -> list[Path]:
+    """Return existing non-hidden skill folders selected by `changed_files` (or all if None)."""
+    root = ROOT if root is None else root
+    selected = affected_skills(changed_files)
+    dirs = []
     for skill_dir in sorted((root / "skills").iterdir()):
+        if not skill_dir.is_dir() or skill_dir.name.startswith("."):
+            continue
+        if selected is not None and skill_dir.name not in selected:
+            continue
+        dirs.append(skill_dir)
+    return dirs
+
+
+def build_matrix(root: Path | None = None, changed_files: list[str] | None = None) -> dict[str, list[dict[str, str]]]:
+    include = []
+    for skill_dir in selected_skill_dirs(root, changed_files):
         if not (skill_dir / "tests" / "run.sh").is_file():
             continue
         include += [{"skill": skill_dir.name, "os": o} for o in skill_oses(skill_dir)]
     return {"include": include}
 
 
-def main() -> None:
-    matrix = json.dumps(build_matrix(), separators=(",", ":"))
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Discover affected skills and build the CI test matrix.")
+    parser.add_argument(
+        "--changed-files",
+        help="JSON array of changed file paths; omit to include every skill.",
+    )
+    args = parser.parse_args(argv)
+
+    changed: list[str] | None = None
+    if args.changed_files is not None:
+        try:
+            parsed = json.loads(args.changed_files or "[]")
+        except ValueError as e:
+            raise SystemExit(f"--changed-files: not valid JSON ({e})")
+        if not isinstance(parsed, list) or not all(isinstance(p, str) for p in parsed):
+            raise SystemExit("--changed-files: expected a JSON array of strings")
+        changed = parsed
+
+    skill_dirs = selected_skill_dirs(changed_files=changed)
+    skill_paths = " ".join(f"skills/{d.name}" for d in skill_dirs)
+    result = build_matrix(changed_files=changed)
+    matrix = json.dumps(result, separators=(",", ":"))
+    has_skills = "true" if skill_dirs else "false"
+    has_tests = "true" if result["include"] else "false"
     print(matrix)
     output = os.environ.get("GITHUB_OUTPUT")
     if output:
         with open(output, "a", encoding="utf-8") as f:
+            f.write(f"skills={skill_paths}\n")
+            f.write(f"has-skills={has_skills}\n")
             f.write(f"matrix={matrix}\n")
+            f.write(f"has-tests={has_tests}\n")
 
 
 if __name__ == "__main__":
