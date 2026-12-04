@@ -18,17 +18,19 @@ Each skill is a folder under `skills/`:
 
 Every file in a skill's `references/` folder must be reachable from `SKILL.md`, directly or through another reference file.
 
-Relative links in a skill's Markdown files must resolve. Links inside code spans and code blocks are ignored.
+Relative links and heading anchors in a skill's Markdown files must resolve. Links inside code spans and code blocks are ignored.
 
 ## Testing
 
-CI is `.github/workflows/test.yml`. It finds skills by convention, so a new skill needs no workflow change. On pull requests and pushes to `main`, `dorny/paths-filter` and `.github/scripts/discover.py` limit both checks and tests to skills with changed files (changes under `.github/` or manual runs check and test every skill). Skill frontmatter is validated with `skills-ref`, relative Markdown links are checked offline with `lychee`, and reference reachability is checked by `.github/scripts/check_skills.py`. Require the `ci-ok` check (`re-actors/alls-green`) in branch protection: it passes only when `discover` and every scheduled `check` and `test` job pass.
+CI is `.github/workflows/test.yml`. It finds skills by convention, so a new skill needs no workflow change. On pull requests and pushes to `main`, `dorny/paths-filter` and `.github/scripts/discover.py` limit both checks and tests to skills with changed files (changes under `.github/` or manual runs check and test every skill). Skill frontmatter is validated with `skills-ref`, relative Markdown links and heading anchors are checked offline with `lychee`, and reference reachability is checked by `.github/scripts/check_skills.py`. Require the `ci-ok` check (`re-actors/alls-green`) in branch protection: it passes only when `discover` and every scheduled `check` and `test` job pass.
 
-Run checks locally:
+Run checks locally for a skill:
 
 ```bash
 python3 .github/scripts/check_skills.py
 python3 .github/scripts/test_ci_scripts.py
-bash skills/obsidian/tests/run.sh
-bash skills/slopgate/tests/run.sh
+uvx --from "git+https://github.com/agentskills/agentskills#subdirectory=skills-ref" skills-ref validate skills/<skill>
+bash skills/<skill>/tests/run.sh
 ```
+
+To check relative Markdown links locally, install `lychee` and run `lychee --offline --include-fragments --extensions md skills/<skill>`.

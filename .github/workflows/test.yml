@@ -100,7 +100,7 @@ jobs:
         if: needs.discover.outputs.has-skills == 'true'
         uses: lycheeverse/lychee-action@v2
         with:
-          args: --offline --include-fragments --extensions md --exclude '^mailto:' ${{ needs.discover.outputs.skills }}
+          args: --offline --include-fragments --extensions md ${{ needs.discover.outputs.skills }}
           fail: true
 
   test:
