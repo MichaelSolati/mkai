@@ -12,7 +12,7 @@ npx skills add MichaelSolati/skills --skill slopgate
 ## What it sets up
 
 Three layers: checks (format, lint, import sorting, types, duplication, tests, coverage), a pre-commit gate that
-runs them on every commit, and a graphify map plus `AGENTS.md` for agents. The tools per language, the gate order
+runs them on every commit, and an optional graphify map (set up when graphify is installed) plus `AGENTS.md` for agents. The tools per language, the gate order
 and the workflow are in [SKILL.md](SKILL.md). `scripts/detect.py` reads the repo, `scripts/apply.py` writes the
 config from `assets/`, and `references/` documents the environment quirks the tools need worked around. Package managers: npm and pnpm for JavaScript, uv and poetry for Python.
 

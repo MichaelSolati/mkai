@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write the slopgate config files into a repo and print what is left to install and run.
 
-Usage: python3 apply.py [ROOT] [--dry-run] [--force] [--coverage-threshold N] [--no-graphify] [--ignore PATH]...
+Usage: python3 apply.py [ROOT] [--dry-run] [--force] [--coverage-threshold N] [--graphify | --no-graphify] [--ignore PATH]...
 
 Files that already exist are never overwritten without --force; they are reported instead so the
 caller can show a diff. Nothing is installed: the printed `next_steps` hold the commands, which
@@ -13,6 +13,7 @@ import argparse
 import json
 import posixpath
 import re
+import shutil
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -420,17 +421,26 @@ def next_steps(plan: Plan) -> list[str]:
                          else f"poetry -C {q['path']} add --group dev {tools}")
         if not projects:
             steps.append(precommit(py["projects"][0]) + " install")
-    if plan.graphify:  # a machine-wide install: keep it out of any chained project command, which auto-approval tends to block
-        steps.append("command -v graphify >/dev/null || uv tool install graphifyy  # once per machine, run on its own; or: pipx install graphifyy")
+    if plan.graphify:
         steps.append("graphify update .  # builds the first graph")
     steps.append("Run lint, test, coverage and dupes, then compare coverage with the target (see references/gate.md).")
     return steps
 
 
-def apply(root: Path, dry_run: bool, force: bool, threshold: int, graphify: bool = True, ignore: list[str] | None = None) -> dict:
+def apply(root: Path, dry_run: bool, force: bool, threshold: int, graphify: bool | None = None, ignore: list[str] | None = None) -> dict:
+    """`graphify=None` turns graphify on only when it is already installed; True and False force it."""
     info = detect(root)
     root = Path(info["root"])
     notes = list(info["notes"])
+    installed = shutil.which("graphify") is not None
+    if graphify is None:
+        graphify = installed
+        if not installed:
+            notes.append("graphify is not installed, so it was left out. To add it, install it yourself "
+                         "(`uv tool install graphifyy` or `pipx install graphifyy`), then run apply.py again.")
+    elif not installed:
+        notes.append("graphify is not installed. The hook skips it until you install it yourself "
+                     "(`uv tool install graphifyy` or `pipx install graphifyy`). Do not install it on the user's behalf.")
     js, py = supported(info, notes)
     if not js and not py:
         return {"shape": info["shape"], "actions": [], "next_steps": [],
@@ -455,8 +465,8 @@ if __name__ == "__main__":
     parser.add_argument("--coverage-threshold", type=int, default=90, choices=range(101), metavar="0-100")
     parser.add_argument("--ignore", action="append", default=[], metavar="PATH",
                         help="repo-relative folder of generated or vendored code to skip in every tool; repeatable")
-    parser.add_argument("--no-graphify", dest="graphify", action="store_false",
-                        help="skip graphify: no AGENTS.md rules and no graph update in the gate")
+    parser.add_argument("--graphify", action=argparse.BooleanOptionalAction, default=None,
+                        help="force graphify on or off; by default it is on only when graphify is installed (apply.py never installs it)")
     args = parser.parse_args()
     try:
         print(json.dumps(apply(Path(args.root), args.dry_run, args.force, args.coverage_threshold, args.graphify, args.ignore), indent=2))

@@ -23,7 +23,7 @@ skipped with a note.
 ## The hook
 
 The pre-commit framework runs `.pre-commit-config.yaml`, with one local hook per check: `lint` (ruff), `lint-types` (ty),
-`dupes` and `coverage`, plus `graphify` unless you pass `--no-graphify`. Unlike Husky, it stashes unstaged changes and tests exactly what is staged, and it runs every hook
+`dupes` and `coverage`, plus `graphify` when graphify is installed or you pass `--graphify`. Unlike Husky, it stashes unstaged changes and tests exactly what is staged, and it runs every hook
 and reports all failures.
 
 `uv add --dev pre-commit` then `uv run pre-commit install` activates it, so nothing depends on a global install.

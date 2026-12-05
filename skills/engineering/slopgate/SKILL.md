@@ -10,7 +10,7 @@ This skill sets up guardrails for any repo, whether a coding agent or a person w
 1. **Checks.** Format, lint, type check, duplication, tests and coverage. Types count as linting, so the `lint` script (in Python-only repos, the `lint` and `lint-types` hooks) runs format, rules and types in order. Each check is also a script you can run alone.
 2. **The gate.** A pre-commit hook runs the checks in order, cheapest first, and blocks the commit when one
    fails. It is the source of truth for quality.
-3. **Agent context.** graphify builds a map of the codebase and `AGENTS.md` tells any agent to consult it, so
+3. **Agent context (when graphify is installed).** graphify builds a map of the codebase and `AGENTS.md` tells any agent to consult it, so
    agents find existing code before writing new code. This layer never blocks anything.
 
 | Check | TypeScript / JavaScript / Node | Python |
@@ -23,9 +23,9 @@ This skill sets up guardrails for any repo, whether a coding agent or a person w
 | Tests | vitest | pytest |
 | Coverage, 90% by default, test files excluded | vitest + v8 | pytest-cov |
 | Gate | Husky | pre-commit framework (Python-only repos) |
-| Agent context | graphify + `AGENTS.md` | graphify + `AGENTS.md` |
+| Agent context (if graphify is installed) | graphify + `AGENTS.md` | graphify + `AGENTS.md` |
 
-The gate runs `lint` (format, rules, types), `dupes`, then `coverage` (which runs the tests), then updates the graph.
+The gate runs `lint` (format, rules, types), `dupes`, then `coverage` (which runs the tests), then updates the graph when graphify is enabled.
 
 ## Workflow
 
@@ -45,8 +45,9 @@ The gate runs `lint` (format, rules, types), `dupes`, then `coverage` (which run
    generated or vendored code. Look at them, and at the repo itself (codegen output, vendored libraries,
    migrations, bundled assets), and keep only what nobody edits by hand. Pass each as `--ignore <folder>`, a repo-relative folder
    with no quotes, globs or `..`; lint, duplication, coverage and ruff skip it. Never ignore code people write by hand; the checks exist to
-   cover it. See [gate](references/gate.md). Also ask whether to keep graphify, which is on by default; if not,
-   add `--no-graphify` to both `apply.py` runs.
+   cover it. See [gate](references/gate.md). graphify turns on by itself when `graphify` is on the PATH. If it isn't, tell the user they can
+   install it (`uv tool install graphifyy` or `pipx install graphifyy`) and ask you to run `apply.py` again. It is a
+   third-party package installed machine-wide, so the user installs it, never you. Pass `--no-graphify` when the user declines it.
 4. **Preview.** Run `python3 scripts/apply.py <repo> --dry-run`. It lists each file it would
    write and which `package.json` scripts it would add. Read its `notes`: they name files it left alone (an existing
    `.ruff.toml`, `eslint.config.js` or `.mjs`, `vitest.config.*`), a `vite.config.*` to merge by hand, and projects it skipped. Existing files are never overwritten
@@ -61,7 +62,7 @@ The gate runs `lint` (format, rules, types), `dupes`, then `coverage` (which run
    `Commands` section of `AGENTS.md`: lint, tests, coverage and dupes. Coverage targets 90%; if the project
    starts below that, set the threshold to its floor and say so (see [gate](references/gate.md)). Finally, make a
    test commit to confirm the hook blocks a deliberate lint error and passes a clean one.
-7. **Agent context.** `apply.py` always writes a `Commands` section to `AGENTS.md` and makes `CLAUDE.md` import it. Unless you passed `--no-graphify`, it also adds the graphify rules
+7. **Agent context.** `apply.py` always writes a `Commands` section to `AGENTS.md` and makes `CLAUDE.md` import it. When graphify is on, it also adds the graphify rules
    to `AGENTS.md` and a graph update to the gate. See [agent-config](references/agent-config.md).
 
 ## Rules of thumb

@@ -82,7 +82,7 @@ def exercise(case: str, work: Path, extra: str) -> None:
     check(case, f"detect reports {shape}", detected["shape"] == shape, json.dumps(detected)[:300])
 
     ignored = (work / victim).parent.relative_to(work) / "ignored_probe"  # folder of "generated" code for the ignore check below
-    applied = run(f"python3 {SKILL}/scripts/apply.py . --ignore {ignored}", work)
+    applied = run(f"python3 {SKILL}/scripts/apply.py . --graphify --ignore {ignored}", work)
     if not check(case, "apply.py succeeds", applied.returncode == 0, applied.stderr):
         return
     plan = json.loads(applied.stdout)
@@ -228,7 +228,7 @@ def exercise(case: str, work: Path, extra: str) -> None:
     check(case, "AGENTS.md carries the graphify rules", "## graphify" in (work / "AGENTS.md").read_text(encoding="utf-8"))
     check(case, "CLAUDE.md imports AGENTS.md", "@AGENTS.md" in (work / "CLAUDE.md").read_text(encoding="utf-8"))
 
-    again = json.loads(run(f"python3 {SKILL}/scripts/apply.py .", work).stdout)
+    again = json.loads(run(f"python3 {SKILL}/scripts/apply.py . --graphify", work).stdout)
     changed = [a["file"] for a in again["actions"] if a["action"] == "wrote"]
     check(case, "second apply writes nothing", not changed, ", ".join(changed))
 

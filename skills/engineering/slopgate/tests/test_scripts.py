@@ -5,6 +5,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -217,14 +218,23 @@ class ApplyTests(unittest.TestCase):
         apply(js, False, False, 90, False)
         self.assertNotIn("graphify", (js / ".husky/pre-commit").read_text())
 
-    def test_graphify_is_on_by_default_and_writes_agent_files(self):
-        tmp = fixture("ts-single")
-        plan = apply(tmp, False, False, 90)
-        self.assertIn("## graphify", (tmp / "AGENTS.md").read_text())
-        self.assertEqual((tmp / "CLAUDE.md").read_text(), "@AGENTS.md\n")
-        self.assertTrue(any("graphifyy" in s for s in plan["next_steps"]))
-        off = fixture("ts-single")
-        apply(off, False, False, 90, False)
+    def test_graphify_follows_what_is_installed(self):
+        for installed in (True, False):
+            with self.subTest(installed=installed), mock.patch("apply.shutil.which", return_value="/bin/graphify" if installed else None):
+                tmp = fixture("ts-single")
+                plan = apply(tmp, False, False, 90)
+                self.assertEqual("## graphify" in (tmp / "AGENTS.md").read_text(), installed)
+                self.assertEqual((tmp / "CLAUDE.md").read_text(), "@AGENTS.md\n")
+                self.assertEqual(any("graphify update" in s for s in plan["next_steps"]), installed)
+                self.assertEqual(any("graphifyy" in n for n in plan["notes"]), not installed)
+                self.assertFalse(any("graphifyy" in s for s in plan["next_steps"]))  # the agent never gets an install command
+        with mock.patch("apply.shutil.which", return_value=None):
+            forced = fixture("ts-single")
+            apply(forced, False, False, 90, True)
+            self.assertIn("## graphify", (forced / "AGENTS.md").read_text())
+        with mock.patch("apply.shutil.which", return_value="/bin/graphify"):
+            off = fixture("ts-single")
+            apply(off, False, False, 90, False)
         self.assertNotIn("## graphify", (off / "AGENTS.md").read_text())
         self.assertIn("<!-- slopgate:commands -->", (off / "AGENTS.md").read_text())  # commands are written without graphify
         self.assertEqual((off / "CLAUDE.md").read_text(), "@AGENTS.md\n")
@@ -413,11 +423,6 @@ class ApplyTests(unittest.TestCase):
                     self.assertEqual(left, [])
                     json.loads((tmp / ".jscpd.json").read_text())
 
-    def test_global_graphify_install_is_its_own_step(self):
-        steps = apply(fixture("python-single"), True, False, 90)["next_steps"]
-        step = next(s for s in steps if "uv tool install graphifyy" in s)
-        self.assertIn("run on its own", step)
-
     def test_long_ignore_list_is_laid_out_like_prettier(self):
         from apply import eslint_ignores
         self.assertEqual(eslint_ignores([]), "  {ignores: ['build/', 'dist/', 'coverage/', '**/node_modules/']},")
@@ -452,13 +457,13 @@ class ApplyTests(unittest.TestCase):
         tmp = fixture("ts-single")
         (tmp / "AGENTS.md").write_text("# Mine\n\nKeep this.\n")
         (tmp / "CLAUDE.md").write_text("# Claude rules\nBe brief.\n")
-        apply(tmp, False, False, 90)
+        apply(tmp, False, False, 90, True)
         agents, claude = (tmp / "AGENTS.md").read_text(), (tmp / "CLAUDE.md").read_text()
         self.assertTrue(agents.startswith("# Mine\n\nKeep this.\n"))
         self.assertIn("## graphify", agents)
         self.assertTrue(claude.startswith("# Claude rules\nBe brief.\n"))
         self.assertTrue(claude.rstrip().endswith("@AGENTS.md"))
-        self.assertEqual([a for a in apply(tmp, False, False, 90)["actions"] if a["action"] in ("wrote", "appended")], [])
+        self.assertEqual([a for a in apply(tmp, False, False, 90, True)["actions"] if a["action"] in ("wrote", "appended")], [])
 
     def test_second_apply_is_idempotent(self):
         for name in ("ts-single", "mixed-monorepo", "python-single"):
