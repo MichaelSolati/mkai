@@ -10,8 +10,8 @@ first, and the first three block the commit:
 2. `dupes`
 3. `coverage`: runs the tests, so a separate `test` step would run them twice
 4. `command -v graphify >/dev/null 2>&1 && graphify update . && git add graphify-out || true`: refreshes the map and
-   stages it. It is skipped silently when graphify is not installed, so it can never block a commit. Omitted with
-   `apply.py --no-graphify`.
+   stages it. It is skipped silently when graphify is not installed, so it can never block a commit. Added only when graphify is
+   installed or you pass `apply.py --graphify`.
 
 Every setup also gets a `Commands` section in `AGENTS.md`, written from `assets/setups/commands-*.md`, so an agent finds
 the exact commands without reading these files.
